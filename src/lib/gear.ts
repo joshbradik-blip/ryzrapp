@@ -5,7 +5,7 @@ import { Alert, Linking } from 'react-native';
 
 // Amazon Associates tracking tag. Links without a valid tag still open, they
 // just don't earn commission.
-export const AMAZON_ASSOCIATE_TAG = 'bradikshop-20';
+export const AMAZON_ASSOCIATE_TAG = 'valenversary-20';
 
 /** `gear_products.section` for the post-workout supplement/recovery picks. */
 export const REFUEL_SECTION = 'Recovery & Fuel';
