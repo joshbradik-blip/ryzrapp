@@ -4,7 +4,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHistoryStore } from './historyStore';
 import {
+  AvatarCharacterId,
   AvatarState,
+  DEFAULT_CHARACTER,
   computeAvatar,
   dayKey,
   vitalityGainForWorkoutToday,
@@ -32,11 +34,16 @@ interface AvatarStoreState {
   /** Highest stage index the user has actually been shown, so a stage-up can
    *  be celebrated exactly once. */
   seenStage: number;
+  /** Which of the three lines the user picked. */
+  character: AvatarCharacterId;
 
   /** Records today's visit. Idempotent — safe to call on every app open. */
   recordOpen: () => void;
   /** Marks a stage as celebrated. */
   markStageSeen: (index: number) => void;
+  /** Switches line. Vitality and stage are shared across characters, so this
+   *  only changes the art and the names — nothing the user earned is lost. */
+  setCharacter: (character: AvatarCharacterId) => void;
   reset: () => void;
 }
 
@@ -45,6 +52,7 @@ export const useAvatarStore = create<AvatarStoreState>()(
     (set, get) => ({
       openDays: [],
       seenStage: 0,
+      character: DEFAULT_CHARACTER,
 
       recordOpen: () => {
         const today = dayKey();
@@ -57,7 +65,9 @@ export const useAvatarStore = create<AvatarStoreState>()(
       markStageSeen: (index: number) =>
         set((s) => (index > s.seenStage ? { seenStage: index } : s)),
 
-      reset: () => set({ openDays: [], seenStage: 0 }),
+      setCharacter: (character: AvatarCharacterId) => set({ character }),
+
+      reset: () => set({ openDays: [], seenStage: 0, character: DEFAULT_CHARACTER }),
     }),
     {
       name: 'ryzr-avatar',
@@ -95,6 +105,7 @@ export interface UseAvatarOptions {
  */
 export function useAvatar(options: UseAvatarOptions = {}): AvatarState {
   const openDays = useAvatarStore((s) => s.openDays);
+  const character = useAvatarStore((s) => s.character);
   const sessions = useHistoryStore((s) => s.sessions);
 
   const assume = options.assumeWorkoutToday ?? false;
@@ -102,8 +113,8 @@ export function useAvatar(options: UseAvatarOptions = {}): AvatarState {
   return useMemo(() => {
     const workoutDays = [...new Set(sessions.map((s) => dayKey(new Date(s.started_at))))];
     if (assume) workoutDays.push(dayKey());
-    return computeAvatar({ openDays, workoutDays });
-  }, [openDays, sessions, assume]);
+    return computeAvatar({ openDays, workoutDays, character });
+  }, [openDays, sessions, assume, character]);
 }
 
 /** Vitality a workout finished right now would add. */

@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ACTIVITIES } from '../../constants/activities';
 import { Colors } from '../../constants/theme';
 import { CompanionArt } from '../../components/avatar/CompanionArt';
+import { CompanionPicker } from '../../components/avatar/CompanionPicker';
 import { useAvatar } from '../../store/avatarStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
@@ -114,6 +115,7 @@ export function ProfileScreen() {
   const { setWorkouts, setTodayWorkout } = useWorkoutStore();
   const { totalSessions, currentStreak, bestWeights, fetchHistory } = useHistoryStore();
   const avatar = useAvatar();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const connectedWearables = useWearablesStore((s) => s.connected);
 
   const promptPremium = usePremiumPrompt();
@@ -342,22 +344,40 @@ export function ProfileScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
+      <CompanionPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} avatar={avatar} />
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
         {/* Profile header */}
         <View style={{ alignItems: 'center', padding: 32, paddingBottom: 24 }}>
           {/* The companion stands in for the old initials circle — it is the
               one thing on this screen that is uniquely the user's, and it is
               earned rather than typed in. */}
-          <CompanionArt
-            stage={avatar.stage}
-            mood={avatar.mood}
-            glow={avatar.glow}
-            size={132}
-            crack={avatar.stage.index === 0 ? avatar.progressToNext : 0}
-          />
+          <TouchableOpacity
+            onPress={() => setPickerOpen(true)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`${avatar.character.name}, ${avatar.stageName}. Change companion`}
+            style={{ alignItems: 'center' }}
+          >
+            <CompanionArt
+              character={avatar.character.id}
+              stage={avatar.stage}
+              mood={avatar.mood}
+              glow={avatar.glow}
+              size={132}
+              crack={avatar.stage.index === 0 ? avatar.progressToNext : 0}
+            />
+            {/* The tap target is easy to miss on an image alone, so the line
+                below it carries the affordance. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 }}>
+              <Text style={{ color: Colors.primary, fontSize: 12, fontWeight: '800' }}>
+                {avatar.character.name.toUpperCase()}
+              </Text>
+              <Ionicons name="swap-horizontal" size={13} color={Colors.primary} />
+            </View>
+          </TouchableOpacity>
           <Text style={{ color: Colors.text, fontSize: 22, fontWeight: '900', marginTop: 6 }}>{profile?.name ?? 'Athlete'}</Text>
           <Text style={{ color: Colors.muted, fontSize: 13, fontWeight: '600', marginTop: 3 }}>
-            {avatar.stage.name} · {avatar.vitality} vitality
+            {avatar.stageName} · {avatar.vitality} vitality
           </Text>
           {isPremium && (
             <View style={{

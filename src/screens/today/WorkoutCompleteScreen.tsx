@@ -274,6 +274,7 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
               marginBottom: 12,
             }}>
               <CompanionArt
+                character={avatarAfter.character.id}
                 stage={avatarAfter.stage}
                 mood="fired_up"
                 glow={1}
@@ -282,7 +283,7 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
               />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '800' }}>
-                  {leveledUp ? `It grew into ${avatarAfter.stage.name}!` : `${avatarAfter.stage.name} fed`}
+                  {leveledUp ? `It grew into ${avatarAfter.stageName}!` : `${avatarAfter.stageName} fed`}
                 </Text>
                 <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
                   +{gain} vitality from this session

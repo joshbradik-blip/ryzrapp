@@ -1,217 +1,338 @@
-# RYZR Companion — Image Prompts
+# Companion art — generation guide
 
-18 images: six evolution stages × three expressions. Drop the URLs into
-`scripts/avatar-media.json`, run `node scripts/upload-avatar-media.mjs`, done.
-No app release — the app resolves each image by convention and falls back to
-the procedural pet for anything missing, so you can ship one stage at a time.
+The companion needs **54 stills** and **36 clips**: three characters, six
+stages each, three expressions each, with a looping clip for two of the three
+expressions.
+
+|  | per character | total |
+|---|---|---|
+| Stills (`.png`) | 18 | **54** |
+| Clips (`.mp4`), `calm` + `fired` only | 12 | **36** |
+
+Nothing is all-or-nothing. The app resolves **clip → still → procedural pet**
+for each key independently, so you can ship one character, or one stage of one
+character, and everything else keeps working. Start with Flow (the default
+character) and the middle stages — those are what most users see first.
+
+Every file lands in the public Supabase `exercise-media` bucket:
 
 ```
-exercise-media/companion/{stage}-{expression}.png
+exercise-media/companion/{character}-{stage}-{expression}.png
+exercise-media/companion/{character}-{stage}-{expression}.mp4
 ```
 
-Stages: `egg` `hatchling` `cub` `scrapper` `beast` `titan`
-Expressions: `fired` `calm` `rest`
+`character` ∈ `brawler | runner | flow`
+`stage` ∈ `egg | hatchling | cub | scrapper | beast | titan`
+`expression` ∈ `fired | calm | rest`  (clips: `fired`, `calm`)
+
+e.g. `companion/flow-beast-fired.mp4`, `companion/brawler-titan-rest.png`.
 
 ---
 
 ## Hard requirements
 
-**Transparent background. This one is not negotiable.** The companion is drawn
-on two different backdrops — the Today card is `#1A1A1A` and the Profile hero
-is `#0A0A0A`. Any baked-in background, including a "black" one, shows as a
-visible rectangle on at least one of them. Export PNG with real alpha.
+These are not style notes. Break one and the asset looks broken in the app,
+not merely different.
 
-**Square 1:1**, 1024×1024 or larger. The app renders it with `resizeMode:
-contain`, so a non-square image letterboxes itself smaller than it should be.
+### Stills
 
-**Identical framing across the three expressions of a stage.** The app swaps
-one image for another in place, with no transition. If the creature's scale or
-baseline moves between `calm` and `rest`, it looks like a glitch rather than a
-mood. Same feet line, same margins, same distance from camera — only the pose,
-the face and the flames change.
+1. **Transparent background. PNG.** The stills are drawn over the tile colour
+   and the dim overlay sits on top of them. A baked background shows as a
+   lighter rectangle inside the tile.
+2. **Square, 1:1.** Rendered at 84px (Today card) and 132px (Profile hero).
+   Generate at **512 × 512** — enough for a 2x 132px hero with headroom, small
+   enough to stay a fast first paint.
+3. **Identical framing within a character.** `resizeMode: 'contain'` does not
+   re-centre anything. If the cub is centred and the beast sits low-left, the
+   creature appears to jump around the tile as it grows. Same centre, same
+   baseline, same margin, for all 18 of a character's files.
+4. **No drop shadow, no ground shadow, no reflection, no vignette.** All of
+   them need a background to fall on. On transparency they become grey smears
+   that the dim overlay then darkens into mud.
+5. **Fill the frame per the stage table below**, not per your eye. Growth is
+   the whole feature; it has to be legible at 84px.
+6. **No text, no UI, no frame, no pedestal, no base.**
 
-**Scale grows with stage, not with mood.** Growth is carried by how much of
-the frame the creature fills:
+### Clips
 
-| Stage | Fills roughly | Baseline |
+Clips are the one place the rules invert, so read this twice.
+
+1. **Opaque, with `#0E0E0E` as the background colour.** Cross-platform alpha
+   video is not reliable — iOS wants HEVC-with-alpha, Android wants VP9 in
+   WebM — so clips do not attempt it. `Colors.companionTile` is `#0E0E0E`
+   exactly for this: the tile is painted that colour, so an opaque clip whose
+   background matches disappears into the alcove. Any other background shows
+   as a visible patch.
+2. **H.264 MP4, square, 512 × 512, no audio.** Muted and looping in the app.
+3. **Seamless loop, 2–4 seconds.** First and last frame identical. A visible
+   cut is a flicker every few seconds on the user's home tab.
+4. **The creature stays put.** `resizeMode: COVER` crops to fill — motion
+   should be breathing, a tail flick, a blink, an ember drift. Do not let it
+   walk, lunge out of frame, or change scale.
+5. **No camera move, no push-in, no parallax, no background animation.**
+6. **Match the still exactly.** Same pose, same framing, same palette. The
+   clip and the still are the same creature, and the app can swap between them
+   mid-session (Reduce Motion, leaving the tab) without a visible change.
+
+### Shared art direction
+
+```
+Stylised 3D character render, Pixar-adjacent but simpler and chunkier.
+Soft matte surfaces, gentle rim light from upper left, no harsh specular
+highlights. Limited palette: charcoal-to-ash body with ember-orange accents
+(#FF6B22). Friendly, readable silhouette. Three-quarter front view, facing
+slightly left, eye level. Centred, full body in frame, generous even margin.
+```
+
+The creature is **not** a dragon, not a Pokémon, not a mascot in a costume.
+Think "small invented animal made of banked coals".
+
+---
+
+## Stages are tiers, not sizes
+
+Each stage is a **distinct creature** in the same lineage — new limbs, new
+proportions, new features — not the previous one scaled up. That is what makes
+a stage-up feel like a reward rather than a zoom.
+
+| Stage | id | Frame fill | Silhouette brief |
+|---|---|---|---|
+| 0 | `egg` | ~45% | An egg. No limbs, no face. Hairline ember cracks. |
+| 1 | `hatchling` | ~50% | Head dominates the body. Oversized eyes, stubby limbs, no neck. |
+| 2 | `cub` | ~60% | Proportions even out. Four legs, visible tail, small ears. |
+| 3 | `scrapper` | ~70% | Lean and upright. Longer limbs, defined tail, alert ears. |
+| 4 | `beast` | ~85% | Heavy and powerful. Broad chest, mane or crest, thick tail. |
+| 5 | `titan` | ~95% | Fills the tile. Horns or crown, armoured plates, trailing embers. |
+
+The fill percentages are the growth curve made visible. Hold them.
+
+---
+
+## The three characters
+
+Same ladder, three lineages. They are **cosmetic only** — stage thresholds,
+vitality and mood are identical for all three (`CHARACTERS` in
+`src/lib/avatar.ts` carries nothing but names and copy). A user can switch at
+any time and keeps every bit of progress, so the three sets have to feel like
+peers, not tiers. Do not make Brawler read as the "advanced" one.
+
+### Brawler — *"Heavy, plated, built to move weight."*
+
+Bull-adjacent. Wide stance, low centre of gravity, blunt snout, stone-like
+plates over the shoulders and back. Reads as dense. Warm coal-grey with deep
+ember seams between the plates.
+
+| Stage | Name | Form |
 |---|---|---|
-| `egg` | 55% of frame height | centred, sitting |
-| `hatchling` | 60% | feet at ~85% down |
-| `cub` | 70% | feet at ~85% down |
-| `scrapper` | 80% | feet at ~88% down |
-| `beast` | 88% | feet at ~90% down |
-| `titan` | 95% | feet at ~92% down |
+| 0 | Molten Egg | Thick-shelled, almost geological. Wide base, sits flat. |
+| 1 | Calfling | Big blunt head, tiny hooves, stubby horn buds. |
+| 2 | Bullock | Four sturdy legs, broad chest, short curved horns. |
+| 3 | Bruiser | Upright, heavy shoulders, plated forearms, cropped tail. |
+| 4 | Juggernaut | Massive shoulder plates, thick neck, glowing seams. |
+| 5 | Colossus | Armoured slab of a creature, full horn crown, molten fissures. |
 
-**No drop shadow.** A grey contact shadow on alpha looks like dirt on a dark
-card. A soft semi-transparent *ember glow pool* under the feet is welcome —
-that is light, not shadow.
+### Runner — *"Lean and tireless, built for distance."*
 
-No text, no watermark, no UI, no props, no ground plane.
+Deer- and greyhound-adjacent. Long legs, narrow chest, high head carriage,
+light on its feet. Reads as quick. Cooler ash-grey with bright thin ember
+striping along the flanks.
 
----
+| Stage | Name | Form |
+|---|---|---|
+| 0 | Swift Egg | Narrow, tall, slightly tapered. Fine ember hairlines. |
+| 1 | Pupling | Long wobbly legs under a small body. Oversized ears. |
+| 2 | Whelp | Slender four-legged form, long thin tail, tall ears. |
+| 3 | Courser | Deep chest, long legs, swept-back crest, plumed tail. |
+| 4 | Strider | Tall and athletic, antler-like crest, ember trail at the heels. |
+| 5 | Tempest | Elongated, wind-swept mane, hooves wreathed in ember, blur-light. |
 
-## Which model
+### Flow — *"Quick and supple, built to bend."*
 
-Worth checking before you spend a batch: the Higgsfield connector's catalog
-currently lists **Seedream 5.5**, not 4.5, and does **not** tag it as
-unlimited. The image models it does tag unlimited are GPT Image 2.6, GPT
-Image 2, Nano Banana 2.1, Nano Banana Pro and Soul 2.0. Your web UI may well
-differ from what the connector reports — confirm there.
+Fox- and cat-adjacent — this is the lineage the procedural fallback
+(`RyzrPet`) already draws, so it is the one to generate first: you can compare
+side by side. Soft rounded forms, bushy tapered tail, large pointed ears.
+Charcoal with a bright ember tail-flame.
 
-Either of these does the job:
-
-- **Seedream 5.5** (`seedream_5_5`) — supports `background: transparent`, PNG
-  out, up to 10 reference images, and the catalog describes its purpose as
-  character sheets and edits that keep everything untargeted unchanged. That
-  is exactly this job. Use it if it is unlimited for you.
-- **GPT Image 2.6** (`gpt_image_2_6`) — tagged unlimited, `background:
-  transparent`, `output_format: png`, up to 16 reference images, 4k. The safe
-  fallback.
-
-Avoid Nano Banana 2.1 here despite it being unlimited and good at cartoon
-characters: it exposes no transparent-background option.
-
-Settings: `background: transparent`, `output_format: png`, `aspect_ratio: 1:1`,
-`resolution: 2k`.
-
----
-
-## Consistency recipe
-
-The whole set has to look like one creature's life, not 18 unrelated drawings.
-Generate in this order and never from text alone after step 1:
-
-1. **Generate `cub-calm` first**, from the prompt below. The cub is the
-   midpoint of the line — it fixes the palette, the eye shape, the flame
-   language and the material. Iterate here until it is genuinely right. Every
-   other image inherits from it, so time spent here is multiplied by 18.
-2. **Generate the other two cub expressions** with `cub-calm` as a reference
-   image, changing only pose and face.
-3. **Generate each remaining stage's `calm`** with `cub-calm` as a reference,
-   plus the previous stage's `calm` once you have it — so `scrapper-calm`
-   references `cub-calm` and `beast-calm` references `scrapper-calm`. This
-   keeps the line continuous.
-4. **Generate each stage's `fired` and `rest`** referencing that stage's own
-   `calm`. Never generate an expression from a different stage's art.
-
-Keep a fixed `seed` where the model offers one. Re-roll a bad image rather
-than rewording the prompt — a reworded prompt drifts the character.
+| Stage | Name | Form |
+|---|---|---|
+| 0 | Ember Egg | Rounded, warm, soft ember glow through the shell. |
+| 1 | Hatchling | Round head, huge eyes, tiny paws, one wisp of tail flame. |
+| 2 | Ember Cub | Four paws, bushy tail tipped with flame, pointed ears. |
+| 3 | Scrapper | Lithe, longer legs, full flame tail, tufted ears. |
+| 4 | Beast | Broad-shouldered, thick mane, double flame tail. |
+| 5 | Titan | Crowned horns, flowing mane, embers rising from the shoulders. |
 
 ---
 
-## Shared style block
+## The three expressions
 
-Include this verbatim in every prompt.
+Three images cover five moods; `glow` separates the pairs that share one by
+brightness alone (see `expressionForMood()` in `src/lib/avatar.ts`). So the
+expressions have to be clearly distinct from each other — brightness is doing
+the rest of the work.
 
-> **STYLE:** Stylized 3D-rendered creature mascot, chunky mobile-game
-> proportions, large expressive eyes. Body is matte obsidian-black rock with
-> molten ember-orange light (#FF6B22) glowing from the cracks between the
-> plates. Flames are warm orange fading to pale gold, stylized and simplified,
-> not photoreal fire. Soft ember rim light from the upper right. Fully
-> transparent background, no ground plane, no drop shadow. Creature centred,
-> square 1:1, clean silhouette readable at 84 pixels. No text, no watermark.
+| Expression | Moods | Clip? | Brief |
+|---|---|---|---|
+| `fired` | `fired_up` (trained today) | yes | Eyes wide and bright, mouth open in a grin, chest up, ears forward, ember accents at their brightest, tail flame tall. Pleased and ready. |
+| `calm` | `new`, `happy`, `content` | yes | Eyes open, neutral-pleasant. Relaxed, settled stance. Ember accents normal. The baseline — generate this one first. |
+| `rest` | `sleepy`, `cold` | **no** | **Eyes closed.** Head lowered, body curled or slumped, ears back or drooping, ember accents at their dimmest, tail flame a bare wisp. Asleep, not sad. |
 
-The silhouette line matters: this is displayed at **84px** on the Today card.
-Anything fussier than a bold shape disappears.
+`rest` is deliberately a still. The creature is asleep and darkened; a loop
+there costs a third of the clips and adds nothing. It is also why `rest` needs
+**closed eyes** rather than a tinted `calm` face — darkening a wide-awake grin
+reads as a rendering bug, not as neglect.
 
----
+### Clip motion by expression
 
-## The evolution line
-
-Six distinct forms, not one creature scaled up. Each should read as a clear
-step up from the last at a glance.
-
----
-
-### 0. Ember Egg
-
-An obsidian-black egg, slightly tapered, veined with molten orange cracks,
-resting in a small bed of glowing embers. No face.
-
-- **`egg-fired.png`** — STYLE. An obsidian-black egg veined with molten orange cracks, sitting in a bed of embers. The cracks blaze bright hot orange, a few embers lifting off the shell, the egg rocking very slightly as if something inside just moved.
-- **`egg-calm.png`** — STYLE. An obsidian-black egg veined with molten orange cracks, sitting in a bed of embers. The cracks glow a steady warm orange. Still, intact, waiting.
-- **`egg-rest.png`** — STYLE. An obsidian-black egg sitting in a bed of grey, spent embers. The cracks have dimmed almost to dark, only the faintest orange left deep inside, a thin wisp of smoke rising. Cold and dormant, not broken.
+| Expression | Motion |
+|---|---|
+| `calm` | Slow breathing, 3s loop. One slow blink. Tail sways a few degrees. Embers drift up and fade. |
+| `fired` | Quicker breathing, 2s loop. Tail flicks. Ears twitch. Embers pop and rise faster. Maybe one small bounce — but the feet stay planted. |
 
 ---
 
-### 1. Hatchling
+## Composing a prompt
 
-A tiny fire kit, barely out of the shell. Oversized round head, huge eyes,
-stubby legs, a single small flame tuft for a tail. Palm-sized and clumsy.
+Every prompt is the same four blocks. Do not improvise around them; the
+consistency between 54 files is the whole difficulty.
 
-- **`hatchling-fired.png`** — STYLE. A tiny newly hatched ember kit with an oversized round head and huge bright eyes, standing on stubby legs, mouth open in a delighted squeak, its small flame tail tuft flaring upward, body glowing hot.
-- **`hatchling-calm.png`** — STYLE. A tiny newly hatched ember kit with an oversized round head and huge eyes, sitting upright on stubby legs, alert and curious, a small steady flame tuft for a tail.
-- **`hatchling-rest.png`** — STYLE. A tiny newly hatched ember kit curled into a ball, eyes closed, head tucked against its body, flame tail tuft reduced to a dim smoulder. Dark and cooled, sleeping.
+```
+[shared art direction]  +  [character lineage]  +  [stage form]  +  [expression]
++  [transparent background, no shadow, square, centred, full body, no text]
+```
 
----
+Worked example — `flow-beast-fired.png`:
 
-### 2. Cub — **generate this stage first**
+> Stylised 3D character render, Pixar-adjacent but simpler and chunkier. Soft
+> matte surfaces, gentle rim light from upper left, no harsh speculars.
+> Limited palette: charcoal body with ember-orange accents. Three-quarter
+> front view, facing slightly left, eye level.
+>
+> A small invented fox-like creature made of banked coals. Soft rounded forms,
+> large pointed ears, bushy tapered tail.
+>
+> Powerful adult form: broad shoulders, thick mane around the neck, heavy
+> double tail each tipped with flame. Fills about 85% of the frame.
+>
+> Eyes wide and bright, mouth open in a pleased grin, chest lifted, ears
+> forward. Ember accents at their brightest; tail flames tall and vivid.
+>
+> Fully transparent background. No shadow, no ground plane, no reflection, no
+> vignette. Square 1:1 composition, creature centred with even margin, full
+> body in frame. No text, no frame, no pedestal.
 
-A fox-like fire cub on four legs. Lean, quick, bushy flame tail, small pointed
-ear tufts. The anchor for the whole set.
+And its clip, `flow-beast-fired.mp4` — same prompt with the background and
+motion clauses swapped:
 
-- **`cub-calm.png`** — STYLE. A fox-like ember cub standing on four legs, lean and alert, pointed ear tufts, a bushy flame tail curling up behind it, calm steady orange glow in the cracks of its obsidian body, looking straight ahead with an even, friendly expression.
-- **`cub-fired.png`** — STYLE. A fox-like ember cub standing on four legs, chest forward and head raised in a triumphant grin, eyes bright, its bushy flame tail flared tall and burning hot, cracks across its body blazing orange, sparks lifting around it.
-- **`cub-rest.png`** — STYLE. A fox-like ember cub curled up asleep on the ground, nose tucked under its bushy flame tail, eyes closed, flames low and smoky, the orange in its cracks faded to a deep dull red.
-
----
-
-### 3. Scrapper
-
-An adolescent. Taller, standing more upright on its hind legs, a scruffy flame
-mane running from neck down the spine, one ear notched, visibly stronger
-forelimbs. Scrappy, not yet powerful.
-
-- **`scrapper-fired.png`** — STYLE. An adolescent ember creature reared up on its hind legs, forelimbs raised, grinning fiercely with bright eyes, scruffy flame mane down its neck and spine blazing, one ear notched from a scrap, cracks across its body burning hot orange.
-- **`scrapper-calm.png`** — STYLE. An adolescent ember creature standing upright on its hind legs, weight settled, scruffy flame mane down its neck and spine burning steadily, one ear notched, looking ahead with a level confident expression.
-- **`scrapper-rest.png`** — STYLE. An adolescent ember creature sitting slumped with its head lowered and eyes closed, scruffy mane guttered down to a low smoulder, the glow in its cracks faded to dull red, thin smoke rising from its shoulders.
-
----
-
-### 4. Beast
-
-Powerful and broad-chested, standing upright. Two curved obsidian horns, a
-full flame mane, thick plated limbs with wide molten seams. Clearly dangerous.
-
-- **`beast-fired.png`** — STYLE. A powerful broad-chested ember beast standing upright, two curved obsidian horns, full flame mane roaring upward, head thrown back mid-roar, thick plated limbs with wide molten seams blazing orange, embers streaming off its shoulders.
-- **`beast-calm.png`** — STYLE. A powerful broad-chested ember beast standing upright and still, two curved obsidian horns, full flame mane burning steadily, thick plated limbs with glowing molten seams, watching ahead with a calm, heavy gaze.
-- **`beast-rest.png`** — STYLE. A powerful broad-chested ember beast seated with shoulders dropped and eyes closed, horns lowered, its mane burned down to embers, the molten seams in its plating faded to dark red, smoke curling from its back.
+> …Solid flat `#0E0E0E` background, filling the frame edge to edge. Seamless
+> 2-second loop, first and last frame identical. The creature breathes
+> quickly, flicks its tail, twitches one ear; embers pop and rise. Feet stay
+> planted, no scale change, no camera movement, static camera.
 
 ---
 
-### 5. Titan
+## Generation order
 
-The final form. Massive, heavily armoured obsidian plating with deep molten
-seams, a crown of fire, long curved horns, embers orbiting it. Heroic stance.
+Consistency across a set comes from **reference chaining**, not from careful
+prompting. Each image is generated from the previous one as a reference, so
+the palette, the line weight and the material follow along.
 
-- **`titan-fired.png`** — STYLE. A massive ember titan in a heroic stance, heavily armoured obsidian plating with deep molten seams blazing white-hot orange, long curved horns, a crown of fire burning above its head, embers orbiting it, arms wide and head raised in triumph.
-- **`titan-calm.png`** — STYLE. A massive ember titan standing squarely at rest, heavily armoured obsidian plating with deep molten seams glowing steadily, long curved horns, a crown of fire burning calmly above its head, a few embers drifting around it, gaze level and composed.
-- **`titan-rest.png`** — STYLE. A massive ember titan standing with its head bowed and eyes closed, armoured plating gone dark grey, the molten seams dimmed to faint red lines, its fire crown reduced to a low smoulder, embers around it burned out and grey.
+Per character:
+
+1. **`{character}-cub-calm`** first. It is the most legible form — four legs,
+   plain expression, mid-size — so it is the easiest to judge and the best
+   reference for everything else. Iterate here until it is right, then do not
+   touch it.
+2. From that one: `scrapper-calm`, then `beast-calm`, then `titan-calm`
+   (growing up the ladder, each chained from the one below).
+3. From `cub-calm` again: `hatchling-calm`, then `egg` (shrinking down). The
+   egg has no face, so it is really a palette and material match.
+4. Then all six `fired`, each chained from the **same stage's** `calm` — not
+   from another stage's `fired`. Same creature, different face.
+5. Then all six `rest`, chained from the same stage's `calm` the same way.
+6. Then the 12 clips, each from its own still as the first frame. Image-to-
+   video keeps the creature identical; text-to-video will not.
+
+That is 18 stills and 12 clips per character. Finish Flow end to end and look
+at it in the app before starting Brawler — a systematic problem found on file
+3 is much cheaper than on file 54.
+
+### Model notes
+
+- Stills need transparency, so use a model that supports an explicit
+  transparent background (`background: transparent`). Check availability
+  before committing to a model: catalogs move, and a model that can only fake
+  transparency with a checkerboard or a flat colour is no use here.
+- Clips are opaque and short, which is the easy case. Image-to-video from the
+  matching still, 2–4s, square, static camera.
+- Whatever model you pick, keep the **seed and the reference pinned** across a
+  character's set. Re-rolling freely is how you end up with 18 cousins instead
+  of one creature.
 
 ---
 
-## Upload
+## Uploading
 
-1. Put each generated image's URL into `scripts/avatar-media.json` under its
-   `{stage}-{expression}` key.
-2. Dry run: `node scripts/upload-avatar-media.mjs --check` — validates the keys
-   and lists what is still missing. It uploads nothing.
-3. Upload: `node scripts/upload-avatar-media.mjs` (needs
-   `SUPABASE_SERVICE_ROLE_KEY` in `.env`).
+Fill the URLs into `scripts/avatar-media.json` — it already holds all 54 keys,
+with a `video` slot on the 36 that take a clip:
 
-A typo'd key is the one failure that is silent in the app — the file uploads
-to a path nothing reads and the creature just stays procedural. `--check`
-catches it.
+```json
+{
+  "flow-beast-fired": { "image": "https://…/still.png", "video": "https://…/loop.mp4" },
+  "flow-beast-rest":  { "image": "https://…/still.png" }
+}
+```
 
-## Before you call the set done
+Leave a URL empty to skip it. Then:
 
-- Open each PNG over `#1A1A1A` **and** over `#0A0A0A`. Any visible rectangle
-  means the alpha is wrong.
-- Flip between a stage's three expressions at 84px. The creature must not
-  jump, resize or shift its baseline.
-- Look at the six `calm` images in stage order. It should read as one animal
-  growing up, and each step should be obviously bigger or more formidable than
-  the last.
-- Check `rest` really reads as dimmed and asleep at 84px. It carries the
-  "it misses you" half of the feature on its own — the app only darkens it
-  further, it cannot fake a closed eye.
+```bash
+node scripts/upload-avatar-media.mjs --check
+```
+
+```bash
+node scripts/upload-avatar-media.mjs
+```
+
+`--check` validates every key and reports how much of the set is filled
+without uploading anything. Run it first — a typo'd key is the one failure the
+app cannot show you: the file uploads to a path nothing reads, and the
+creature silently stays procedural. The script rejects unknown keys and a
+`video` on a `rest` key, and needs `SUPABASE_SERVICE_ROLE_KEY` in `.env`
+(Supabase dashboard → Settings → API → `service_role`). That key is a secret
+and must never be committed.
+
+The character, stage and expression lists in the script are hardcoded, and a
+drift test in `src/lib/avatar.test.ts` asserts they still match
+`src/lib/avatar.ts`. Add a character or a stage in one place and
+`npm run test:avatar` fails until the other follows.
+
+---
+
+## QA checklist
+
+Per file:
+
+- [ ] Still: transparent background. Open it over white — no grey box, no
+      fringe, no shadow remnant.
+- [ ] Clip: background is flat `#0E0E0E`, edge to edge. Sample a corner pixel.
+- [ ] Square, 512 × 512.
+- [ ] `rest` has **closed** eyes.
+- [ ] Clip loops seamlessly — watch it cycle three times without spotting the
+      cut.
+
+Per character set:
+
+- [ ] Flip through the six `calm` stills in order: the creature should grow,
+      not jump around the frame or change species.
+- [ ] Each stage's three expressions are plainly the same individual.
+- [ ] Each clip is indistinguishable from its still on the first frame.
+
+In the app:
+
+- [ ] On the Today card at 84px, the stage is still readable. If the titan's
+      horns are mush at that size, the silhouette is too busy.
+- [ ] On the Profile hero at 132px, no soft edges or upscaling artefacts.
+- [ ] A `cold` creature (glow 0.28) is clearly dimmed but still legible — the
+      overlay is 55% of `#0A0A0A` at the extreme.
+- [ ] Switch characters in the picker: all three read as peers at the same
+      stage, with no "best" one.

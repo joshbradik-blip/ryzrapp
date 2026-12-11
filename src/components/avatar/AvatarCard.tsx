@@ -3,7 +3,7 @@ import { View, Text, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Gradients } from '../../constants/theme';
 import { SectionLabel } from '../ui/SectionLabel';
-import { AvatarState, STAGES } from '../../lib/avatar';
+import { AvatarState } from '../../lib/avatar';
 import { useAvatarStore } from '../../store/avatarStore';
 import { CompanionArt } from './CompanionArt';
 
@@ -65,6 +65,7 @@ export function AvatarCard({ avatar, style }: Props) {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <CompanionArt
+          character={avatar.character.id}
           stage={avatar.stage}
           mood={avatar.mood}
           glow={avatar.glow}
@@ -74,7 +75,7 @@ export function AvatarCard({ avatar, style }: Props) {
 
         <View style={{ flex: 1 }}>
           <Text style={{ color: Colors.text, fontSize: 17, fontWeight: '900' }}>
-            {avatar.stage.name}
+            {avatar.stageName}
           </Text>
           <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
             {avatar.moodLine}
@@ -95,7 +96,7 @@ export function AvatarCard({ avatar, style }: Props) {
             <Text style={{ color: Colors.muted, fontSize: 11, marginTop: 5 }}>
               {avatar.maxed
                 ? 'Fully grown — keep the fire lit'
-                : `${toNext} more to ${nextStageName(avatar)}`}
+                : `${toNext} more to ${avatar.nextStageName}`}
             </Text>
           </View>
         </View>
@@ -110,14 +111,10 @@ export function AvatarCard({ avatar, style }: Props) {
           paddingHorizontal: 12,
         }}>
           <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: '800' }}>
-            It grew into {avatar.stage.name} 🔥
+            It grew into {avatar.stageName} 🔥
           </Text>
         </View>
       )}
     </View>
   );
-}
-
-function nextStageName(avatar: AvatarState): string {
-  return STAGES[avatar.stage.index + 1]?.name ?? '';
 }

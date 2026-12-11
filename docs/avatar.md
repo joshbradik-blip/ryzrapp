@@ -3,7 +3,8 @@
 A creature that grows with how consistently the user shows up. Every distinct
 day the app is opened earns vitality; every distinct day with a logged workout
 earns four times as much. Vitality drives the creature up a six-stage ladder,
-from an egg to a titan.
+from an egg to a titan. The user picks one of three creatures to grow; all
+three climb the same ladder.
 
 Free for everyone — it is a retention feature, not a premium one.
 
@@ -46,6 +47,12 @@ backfilled history would otherwise be worth less than it was.
 | 4 | Beast | 160 |
 | 5 | Titan | 300 |
 
+Those are **Flow's** stage names, the default character. Each character names
+its own six stages (`CHARACTERS` in `src/lib/avatar.ts`), so stage 4 is a
+Beast, a Juggernaut or a Strider depending on the choice. Read the name from
+`avatar.stageName`, never from `STAGES` directly — `STAGES[i].name` is only
+the fallback.
+
 Tuned against a user who opens the app daily and trains four times a week —
 38 vitality a week:
 
@@ -74,13 +81,22 @@ reach Cub. That gap between showing up and training is the point.
 | `src/lib/avatar.ts` | The whole model. Pure TS — no React, no RN, no I/O. |
 | `src/lib/avatar.test.ts` | Pins the ladder and both rules. `npm run test:avatar` |
 | `src/store/avatarStore.ts` | Owns the open-day keys; `useAvatar()` composes them with history. |
-| `src/components/avatar/RyzrPet.tsx` | The creature, drawn with `react-native-svg`. |
+| `src/lib/avatarMedia.ts` | The media URL convention. Pure TS. |
+| `src/components/avatar/CompanionArt.tsx` | What the user sees: clip → still → procedural pet. |
+| `src/components/avatar/RyzrPet.tsx` | The procedural fallback creature (`react-native-svg`). |
+| `src/components/avatar/usePetMotion.ts` | The shared breathing hook; owns Reduce Motion. |
 | `src/components/avatar/AvatarCard.tsx` | The Today-tab card, including stage-up banners. |
+| `src/components/avatar/CompanionPicker.tsx` | The character sheet, opened from the Profile hero. |
 
 Workout days are **not** stored. They are derived from `historyStore`, which
 is already the synced source of truth, so the creature can never drift from
 the user's real training log and it rebuilds itself after a reinstall as soon
 as history loads.
+
+The chosen character is stored alongside the open days. It is cosmetic only
+— the thresholds, the vitality maths and the mood are identical for all three
+— so switching keeps every bit of progress, which is what the picker's copy
+promises.
 
 Open days are local-only, in AsyncStorage under `ryzr-avatar`, capped at the
 most recent 730. Nothing here touches the network, so the feature ships over
@@ -88,35 +104,60 @@ OTA with no migration.
 
 ## The art
 
-The companion is **generated art with a procedural fallback**.
-
-`CompanionArt` resolves a PNG per stage and expression from the public
-Supabase `exercise-media` bucket under a `companion/` prefix:
+The companion is **generated art with a procedural fallback**, resolved per
+asset from the public Supabase `exercise-media` bucket under a `companion/`
+prefix:
 
 ```
-exercise-media/companion/{stageId}-{expression}.png
+exercise-media/companion/{character}-{stage}-{expression}.png   still
+exercise-media/companion/{character}-{stage}-{expression}.mp4   loop
 ```
 
-Six stages times three expressions — `fired`, `calm`, `rest` — is 18 files.
-Five moods share three images because a dimmed creature needs closed eyes:
-tinting a wide-awake grinning face cooler reads as a rendering bug, not as
-sadness. `glow` separates the pairs that share art (happy from content,
-sleepy from cold) by brightness, which is the one thing a tint does
+Three characters x six stages x three expressions is **54 stills**. `calm` and
+`fired` also take a looping clip, so **36 clips**; `rest` is a still only,
+because the creature is asleep and a loop there buys nothing.
+
+Five moods share three expressions, because a dimmed creature needs closed
+eyes: tinting a wide-awake grinning face cooler reads as a rendering bug, not
+as sadness. `glow` separates the pairs that share art (happy from content,
+sleepy from cold) by brightness, which is the one thing an overlay does
 convincingly. `expressionForMood()` owns that mapping and is tested.
 
-Every file is optional, **per stage and expression** — not all-or-nothing.
-`CompanionArt` remembers *which* image failed, so a missing `titan-rest.png`
-does not push `titan-fired.png` to the fallback too. Art can be uploaded one
-stage at a time with no app release.
+Every file is optional, **per character, stage and expression** — not
+all-or-nothing. `CompanionArt` remembers *which* asset failed, so a missing
+`flow-titan-rest.png` does not push `flow-titan-fired.mp4` to the fallback
+too. Art can be uploaded one character or one stage at a time with no app
+release.
 
-Prompts, the generation order that keeps the character consistent, and the
-model notes: `docs/avatar-image-prompts.md`. Upload with
+Prompts, the composition recipe, the generation order that keeps a character
+consistent and the QA checklist: `docs/avatar-image-prompts.md`. Upload with
 `scripts/avatar-media.json` + `node scripts/upload-avatar-media.mjs`
-(`--check` validates keys without uploading).
+(`--check` validates keys and reports coverage without uploading).
 
-**Transparency is a hard requirement.** The companion is drawn on
-`#1A1A1A` on the Today card and `#0A0A0A` on the Profile hero. Any baked-in
-background shows as a rectangle on at least one of them.
+### The tile, and why stills and clips disagree about transparency
+
+Everything renders inside a fixed alcove painted `Colors.companionTile`
+(`#0E0E0E`). That colour exists for exactly one reason:
+
+- **Stills must be transparent.** They are drawn over the tile and the dim
+  overlay sits on top of them.
+- **Clips must be opaque, with `#0E0E0E` baked in.** Cross-platform alpha
+  video is not reliable — iOS wants HEVC-with-alpha, Android VP9-in-WebM — so
+  clips do not attempt it. An opaque clip whose background matches the tile
+  disappears into it.
+
+The alcove is what lets those two live together: the clip, the transparent
+still and the procedural pet all sit on one colour, so swapping between them
+mid-session (Reduce Motion toggled, the tab blurred) is invisible. Change
+`companionTile` and all 36 clips need regenerating — it is a published
+contract with the art, not a theme token to taste.
+
+Two more things `CompanionArt` is careful about:
+
+- **Reduce Motion stops the clip, not just the breathing.** A looping video is
+  the larger of the two motions. `usePetMotion`'s `moving` gates both.
+- **The clip stops when the screen is not focused** (`useIsFocused`), so a
+  video is not decoding behind four other tabs.
 
 ### The fallback: `RyzrPet`
 
@@ -124,6 +165,11 @@ A procedural `react-native-svg` creature, drawn entirely in code. It shipped
 first, before any art existed, and it stays as the fallback: it needs no
 files, scales to any size, and takes its colours from `Colors`. Nothing can
 make the companion render as an empty box.
+
+It draws **one lineage** — the fox-like Flow shape — for all three characters.
+A Brawler with no art falls back to a Flow-looking pet, which is why Flow is
+the character to generate art for first, and why the picker previews are worth
+a look once real art exists.
 
 Both creatures share `usePetMotion` so they breathe identically and both
 respect Reduce Motion.
@@ -138,6 +184,11 @@ Two things in `RyzrPet` are easy to break:
   `stage.index > seenStage`. Marking the stage seen is what stops the banner
   returning next launch, but it also makes that comparison false immediately —
   read directly, the banner flashes for one frame and disappears.
+- **The breathing scale belongs to the creature, not to the tile.** Wrap the
+  alcove in the animated view instead of its contents and the background and
+  rounded corners pulse with it — the box breathes, not the animal. Clips are
+  excluded from the scale entirely: they carry their own motion, and scaling
+  one on top reads as a wobble.
 
 ## Not built yet
 
@@ -146,6 +197,10 @@ Two things in `RyzrPet` are easy to break:
   `openDays` is the one field worth moving to a table — and per the migration
   rule in `CLAUDE.md`, that migration must grant the Data API roles.
 - No naming. Users cannot name the creature.
+- The procedural fallback has no per-character variants, so an un-generated
+  Brawler or Runner looks like a Flow.
+- The chosen character is local-only too, so it does not follow the user to a
+  new device — it resets to `flow`.
 - No image prefetching. Art loads on first view and is then cached by the
   platform image cache; the procedural pet covers the gap.
 - No remote kill switch. Add an `app_config` flag if it needs one.

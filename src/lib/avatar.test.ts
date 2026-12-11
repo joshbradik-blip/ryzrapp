@@ -1,8 +1,14 @@
 import { test } from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {
+  CHARACTERS,
+  DEFAULT_CHARACTER,
+  characterById,
   computeAvatar,
   expressionForMood,
+  isAnimated,
+  ANIMATED_EXPRESSIONS,
   moodFor,
   stageFor,
   vitalityGainForWorkoutToday,
@@ -11,7 +17,7 @@ import {
   VITALITY_PER_WORKOUT_DAY,
   dayKey,
 } from './avatar';
-import { avatarMediaFilenames } from './avatarMedia';
+import { avatarAssetKey, avatarMediaAssets } from './avatarMedia';
 
 // Helper: n consecutive day keys ending on `end` (inclusive).
 function daysUpTo(end: string, n: number): string[] {
@@ -248,13 +254,95 @@ test('all three expressions are actually used — no dead art', () => {
   assert.equal(used.size, 3, 'an unused expression means wasted generation work');
 });
 
-test('the art set is exactly three files per stage', () => {
-  const files = avatarMediaFilenames(STAGES);
-  assert.equal(files.length, STAGES.length * 3);
-  assert.equal(new Set(files).size, files.length, 'filenames must be unique');
-  for (const s of STAGES) {
-    assert.ok(files.includes(`${s.id}-fired.png`), `missing ${s.id}-fired.png`);
-    assert.ok(files.includes(`${s.id}-calm.png`), `missing ${s.id}-calm.png`);
-    assert.ok(files.includes(`${s.id}-rest.png`), `missing ${s.id}-rest.png`);
+test('the asset set is three stills per stage per character, and unique', () => {
+  const ids = CHARACTERS.map((c) => c.id);
+  const assets = avatarMediaAssets(ids, STAGES);
+  assert.equal(assets.length, ids.length * STAGES.length * 3);
+  assert.equal(new Set(assets.map((a) => a.key)).size, assets.length, 'keys must be unique');
+});
+
+test('only the animated expressions ask for a clip', () => {
+  const assets = avatarMediaAssets(CHARACTERS.map((c) => c.id), STAGES);
+  const clips = assets.filter((a) => a.video);
+  // calm + fired, every stage, every character.
+  assert.equal(clips.length, CHARACTERS.length * STAGES.length * 2);
+  assert.ok(clips.every((a) => a.expression !== 'rest'), 'rest must stay a still');
+  assert.equal(isAnimated('rest'), false);
+  assert.equal(isAnimated('calm'), true);
+  assert.equal(isAnimated('fired'), true);
+});
+
+test('asset keys are character-scoped so two lines cannot collide', () => {
+  assert.equal(avatarAssetKey('brawler', 'cub', 'fired'), 'brawler-cub-fired');
+  assert.notEqual(
+    avatarAssetKey('brawler', 'cub', 'fired'),
+    avatarAssetKey('runner', 'cub', 'fired')
+  );
+});
+
+// --- characters -----------------------------------------------------------
+
+test('every character names all six stages', () => {
+  for (const c of CHARACTERS) {
+    assert.equal(c.stageNames.length, STAGES.length, `${c.id} must name every stage`);
+    assert.ok(c.stageNames.every((n) => n.length > 0), `${c.id} has an empty stage name`);
   }
+});
+
+test('character ids and names are unique', () => {
+  assert.equal(new Set(CHARACTERS.map((c) => c.id)).size, CHARACTERS.length);
+  assert.equal(new Set(CHARACTERS.map((c) => c.name)).size, CHARACTERS.length);
+});
+
+test('switching character changes nothing the user earned', () => {
+  const input = { openDays: daysUpTo(TODAY, 30), workoutDays: daysUpTo(TODAY, 20), today: TODAY };
+  const a = computeAvatar({ ...input, character: 'brawler' });
+  const b = computeAvatar({ ...input, character: 'runner' });
+  assert.equal(a.vitality, b.vitality, 'vitality must not depend on the skin');
+  assert.equal(a.stage.id, b.stage.id, 'stage must not depend on the skin');
+  assert.equal(a.progressToNext, b.progressToNext);
+  assert.notEqual(a.stageName, b.stageName, 'but the names should differ');
+});
+
+test('an unknown or missing character falls back instead of throwing', () => {
+  assert.equal(characterById(undefined).id, DEFAULT_CHARACTER);
+  // A character id persisted by a newer build that this one does not know.
+  assert.ok(characterById('sabretooth' as never).id);
+});
+
+test('stage names come from the chosen character', () => {
+  const a = computeAvatar({ openDays: [], workoutDays: [], today: TODAY, character: 'brawler' });
+  assert.equal(a.stageName, 'Molten Egg');
+  assert.equal(a.nextStageName, 'Calfling');
+  const f = computeAvatar({ openDays: [], workoutDays: [], today: TODAY, character: 'flow' });
+  assert.equal(f.stageName, 'Ember Egg');
+});
+
+test('the final stage has no next name', () => {
+  const d = daysUpTo(TODAY, 60);
+  const a = computeAvatar({ openDays: d, workoutDays: d, today: TODAY, character: 'runner' });
+  assert.equal(a.maxed, true);
+  assert.equal(a.nextStageName, null);
+  assert.equal(a.stageName, 'Tempest');
+});
+
+test('the upload script\'s lists have not drifted from the model', () => {
+  // The script cannot import TypeScript, so it repeats these three lists. If
+  // a character or stage is added here and not there, the uploader rejects
+  // its keys as unknown and the art silently never ships.
+  // `.pathname`, not the URL object: this tsconfig pulls in DOM lib, whose
+  // URL type is not the one node's fs overloads accept.
+  const scriptPath = new URL('../../scripts/upload-avatar-media.mjs', import.meta.url).pathname;
+  const src = fs.readFileSync(scriptPath, 'utf8');
+  const arrayNamed = (name: string): string[] => {
+    const m = src.match(new RegExp(`const ${name} = (?:new Set\\()?\\[(.*?)\\]`, 's'));
+    assert.ok(m, `${name} not found in the upload script`);
+    return m![1].split(',').map((v) => v.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+  };
+
+  assert.deepEqual(arrayNamed('CHARACTERS'), CHARACTERS.map((c) => c.id));
+  assert.deepEqual(arrayNamed('STAGES'), STAGES.map((s) => s.id));
+  assert.deepEqual(arrayNamed('EXPRESSIONS').filter((e) => isAnimated(e as never)).sort(),
+    [...ANIMATED_EXPRESSIONS].sort());
+  assert.deepEqual(arrayNamed('ANIMATED').sort(), [...ANIMATED_EXPRESSIONS].sort());
 });

@@ -89,7 +89,65 @@ const MOOD_COPY: Record<AvatarMood, { line: string; glow: number }> = {
  * share one (happy from content, sleepy from cold) by brightness alone,
  * which IS a thing a tint can do convincingly.
  */
+export type AvatarCharacterId = 'brawler' | 'runner' | 'flow';
+
+export interface AvatarCharacter {
+  readonly id: AvatarCharacterId;
+  readonly name: string;
+  readonly tagline: string;
+  /** What this line calls each stage, indexed by stage index 0..5. */
+  readonly stageNames: readonly string[];
+}
+
+// Three lines, one ladder. The stage thresholds and the vitality maths are
+// shared — a character is a skin and a set of names, never a different rate
+// of progress. Switching therefore costs the user nothing, which is the only
+// way a picker is safe to offer after someone has grown something.
+//
+// `flow` is the default and the original line: the procedural `RyzrPet` is a
+// fox-like ember cub, so it stands in for Flow convincingly and only ever
+// looks slightly wrong for the other two.
+export const CHARACTERS: readonly AvatarCharacter[] = [
+  {
+    id: 'brawler',
+    name: 'Brawler',
+    tagline: 'Heavy, plated, built to move weight.',
+    stageNames: ['Molten Egg', 'Calfling', 'Bullock', 'Bruiser', 'Juggernaut', 'Colossus'],
+  },
+  {
+    id: 'runner',
+    name: 'Runner',
+    tagline: 'Lean and tireless, built for distance.',
+    stageNames: ['Swift Egg', 'Pupling', 'Whelp', 'Courser', 'Strider', 'Tempest'],
+  },
+  {
+    id: 'flow',
+    name: 'Flow',
+    tagline: 'Quick and supple, built to bend.',
+    stageNames: ['Ember Egg', 'Hatchling', 'Ember Cub', 'Scrapper', 'Beast', 'Titan'],
+  },
+];
+
+export const DEFAULT_CHARACTER: AvatarCharacterId = 'flow';
+
+export function characterById(id: AvatarCharacterId | undefined): AvatarCharacter {
+  return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[CHARACTERS.length - 1];
+}
+
 export type AvatarExpression = 'fired' | 'calm' | 'rest';
+
+/**
+ * Expressions that have a looping clip as well as a still.
+ *
+ * `rest` is deliberately not animated: the creature is asleep and dimmed, and
+ * a still reads as "sleeping" more honestly than a loop does. It also keeps a
+ * third of the clips out of the generation set for no loss.
+ */
+export const ANIMATED_EXPRESSIONS: readonly AvatarExpression[] = ['calm', 'fired'];
+
+export function isAnimated(expression: AvatarExpression): boolean {
+  return ANIMATED_EXPRESSIONS.includes(expression);
+}
 
 export function expressionForMood(mood: AvatarMood): AvatarExpression {
   switch (mood) {
@@ -112,11 +170,18 @@ export interface AvatarInput {
   workoutDays: readonly string[];
   /** Today, as a day key. Injected so tests don't depend on the clock. */
   today?: string;
+  /** Which line the user picked. Defaults to `flow`. */
+  character?: AvatarCharacterId;
 }
 
 export interface AvatarState {
   vitality: number;
   stage: AvatarStage;
+  character: AvatarCharacter;
+  /** This character's name for the current stage, e.g. "Bruiser". */
+  stageName: string;
+  /** This character's name for the next stage; null at the final stage. */
+  nextStageName: string | null;
   mood: AvatarMood;
   moodLine: string;
   /** 0..1 brightness/liveliness for the renderer. */
@@ -184,10 +249,14 @@ export function computeAvatar(input: AvatarInput): AvatarState {
   const mood = moodFor(daysSinceWorkout);
   const next = STAGES[stage.index + 1] ?? null;
   const span = next ? next.at - stage.at : 0;
+  const character = characterById(input.character);
 
   return {
     vitality,
     stage,
+    character,
+    stageName: character.stageNames[stage.index] ?? stage.name,
+    nextStageName: next ? character.stageNames[next.index] ?? next.name : null,
     mood,
     moodLine: MOOD_COPY[mood].line,
     glow: MOOD_COPY[mood].glow,

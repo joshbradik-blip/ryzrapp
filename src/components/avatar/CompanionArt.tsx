@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import { Animated, Image, View, ViewStyle } from 'react-native';
-import { Colors } from '../../constants/theme';
+import { useIsFocused } from '@react-navigation/native';
+import { Video, ResizeMode } from 'expo-av';
+import { BorderRadius, Colors } from '../../constants/theme';
 import { AvatarMood, AvatarStage, expressionForMood } from '../../lib/avatar';
-import { avatarImageUrl } from '../../lib/avatarMedia';
+import type { AvatarCharacterId } from '../../lib/avatar';
+import { avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
 import { RyzrPet } from './RyzrPet';
 import { usePetMotion } from './usePetMotion';
 
 interface Props {
+  character: AvatarCharacterId;
   stage: AvatarStage;
   mood: AvatarMood;
   glow: number;
@@ -18,58 +22,110 @@ interface Props {
 }
 
 /**
- * The companion as the user sees it: generated art when it exists, the
- * procedural `RyzrPet` when it doesn't.
+ * The companion as the user sees it, resolving clip -> still -> procedural
+ * pet exactly as `ExerciseHero` does for exercise demos.
  *
- * Every one of the 18 images is optional. A missing or failed image falls
- * back per stage-and-expression, not all-or-nothing, so art can be uploaded
- * one stage at a time and the app is never broken mid-upload.
+ * Everything renders inside a fixed `companionTile` alcove. Looping clips
+ * cannot carry transparency reliably across both platforms, so they bake that
+ * colour as their background and the tile matches it; the transparent stills
+ * and the procedural pet sit on the same colour, so all three resolutions
+ * look like the same creature in the same place rather than three different
+ * treatments.
  */
-export function CompanionArt({ stage, mood, glow, size = 96, crack = 0, animate = true, style }: Props) {
-  const { scale } = usePetMotion(glow, animate);
+export function CompanionArt({
+  character, stage, mood, glow, size = 96, crack = 0, animate = true, style,
+}: Props) {
+  const { scale, moving } = usePetMotion(glow, animate);
+  const isFocused = useIsFocused();
   const expression = expressionForMood(mood);
-  const uri = avatarImageUrl(stage.id, expression);
 
-  // Remember *which* art failed, not merely that something did: a 404 on this
-  // stage's `rest` image must not condemn its `fired` image to the fallback
-  // too. Comparing against the current key also makes the retry automatic
-  // when the stage or mood changes, with no effect and no render-phase write.
-  const [failedKey, setFailedKey] = useState<string | null>(null);
-  const key = `${stage.id}-${expression}`;
-  const failed = failedKey === key;
+  const imageUrl = avatarImageUrl(character, stage.id, expression);
+  const videoUrl = avatarVideoUrl(character, stage.id, expression);
 
-  if (failed || !uri.startsWith('http')) {
-    return (
-      <RyzrPet
-        stage={stage.index}
-        mood={mood}
-        glow={glow}
-        size={size}
-        crack={crack}
-        animate={animate}
-        style={style}
-      />
-    );
-  }
+  // Remember *which* asset failed, not merely that something did: a 404 on
+  // this stage's `rest` still must not condemn its `fired` art to the
+  // fallback too. Comparing against the current key also makes the retry
+  // automatic when the character, stage or mood changes, with no effect and
+  // no render-phase write.
+  const key = `${character}-${stage.id}-${expression}`;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [failedVideo, setFailedVideo] = useState<string | null>(null);
 
-  // Three expressions cover five moods. The pairs that share one (happy and
-  // content, sleepy and cold) are separated by darkening alone — which is the
-  // one thing an overlay can do convincingly, unlike faking an expression.
+  const configured = imageUrl.startsWith('http');
+  const imageOk = configured && failedImage !== key;
+  // `moving` is false under Reduce Motion, which must stop the clip, not just
+  // the breathing — a looping video is the larger motion of the two.
+  const videoOk = configured && !!videoUrl && failedVideo !== key && moving && isFocused;
+
   const dim = (1 - Math.max(0, Math.min(1, glow))) * 0.55;
 
   return (
-    <Animated.View
-      style={[{ width: size, height: size, transform: [{ scale }] }, style]}
+    <View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: BorderRadius.md,
+          overflow: 'hidden',
+          backgroundColor: Colors.companionTile,
+        },
+        style,
+      ]}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`Your companion, ${stage.name}`}
     >
-      <Image
-        source={{ uri }}
-        style={{ width: size, height: size }}
-        resizeMode="contain"
-        onError={() => setFailedKey(key)}
-      />
+      {/* The breathing scale belongs to the creature, not to the tile. On the
+          tile it scaled the alcove's background and rounded corners too, so
+          the box pulsed rather than the animal. A clip is excluded entirely:
+          it carries its own motion, and scaling it on top reads as a wobble. */}
+      <Animated.View
+        style={{
+          width: size,
+          height: size,
+          transform: videoOk ? [] : [{ scale }],
+        }}
+      >
+        {/* The procedural pet is the floor of the stack: it shows when both
+            the clip and the still are missing, and it fills the tile while a
+            clip is still buffering. */}
+        {!imageOk && (
+          <RyzrPet
+            stage={stage.index}
+            mood={mood}
+            glow={glow}
+            size={size}
+            crack={crack}
+            animate={animate}
+          />
+        )}
+
+        {imageOk && (
+          <Image
+            source={{ uri: imageUrl }}
+            style={{ position: 'absolute', width: size, height: size }}
+            resizeMode="contain"
+            onError={() => setFailedImage(key)}
+          />
+        )}
+      </Animated.View>
+
+      {videoOk && (
+        <Video
+          source={{ uri: videoUrl! }}
+          style={{ position: 'absolute', width: size, height: size }}
+          resizeMode={ResizeMode.COVER}
+          shouldPlay
+          isLooping
+          isMuted
+          onError={() => setFailedVideo(key)}
+        />
+      )}
+
+      {/* Three expressions cover five moods. The pairs that share one (happy
+          and content, sleepy and cold) are separated by darkening alone,
+          which is the one thing an overlay can do convincingly. Outside the
+          breathing wrapper so it covers the tile evenly at every scale. */}
       {dim > 0 && (
         <View
           pointerEvents="none"
@@ -81,6 +137,6 @@ export function CompanionArt({ stage, mood, glow, size = 96, crack = 0, animate 
           }}
         />
       )}
-    </Animated.View>
+    </View>
   );
 }
