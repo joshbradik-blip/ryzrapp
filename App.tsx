@@ -4,6 +4,7 @@ import { initNotifications } from './src/lib/notifications';
 import { enableHealthSync } from './src/lib/healthProvider';
 import { initMetaAdsTracking } from './src/lib/metaAds';
 import { initFeatureFlags } from './src/lib/featureFlags';
+import { useAvatarStore } from './src/store/avatarStore';
 import { trackEvent } from './src/lib/funnel';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +19,8 @@ export default function App() {
     initMetaAdsTracking();
     initFeatureFlags();
     trackEvent('app_opened', undefined, true);
+    // Feeds the companion's vitality. Idempotent per calendar day.
+    useAvatarStore.getState().recordOpen();
   }, []);
 
   return (

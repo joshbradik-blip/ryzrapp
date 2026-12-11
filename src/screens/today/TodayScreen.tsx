@@ -28,6 +28,8 @@ import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
 import { ReadinessCard } from '../../components/today/ReadinessCard';
 import { InjuryRiskCard } from '../../components/today/InjuryRiskCard';
 import { ProgramSections } from '../../components/today/ProgramSections';
+import { AvatarCard } from '../../components/avatar/AvatarCard';
+import { useAvatar } from '../../store/avatarStore';
 import { EnergyBalanceCard } from '../../components/nutrition/EnergyBalanceCard';
 import { useWearablesStore } from '../../store/wearablesStore';
 import { useNutritionStore } from '../../store/nutritionStore';
@@ -61,6 +63,7 @@ export function TodayScreen() {
   const { isPremium } = useSubscriptionStore();
   const userId = useAuthStore((s) => s.session?.user?.id);
   const { currentStreak, longestStreak, totalSessions, thisWeekSessions, sessions, sets, loaded, fetchHistory } = useHistoryStore();
+  const avatar = useAvatar();
   const readiness = useWearablesStore((s) => s.readiness);
   const wearableToday = useWearablesStore((s) => s.today);
   const nutritionEntries = useNutritionStore((s) => s.entries);
@@ -349,6 +352,11 @@ export function TodayScreen() {
             </Text>
           </View>
         )}
+
+        {/* The companion. Sits under the workout CTA rather than above it:
+            it is the reason to come back, but starting a session is still the
+            reason to be here. */}
+        <AvatarCard avatar={avatar} style={{ marginTop: 20 }} />
 
         {/* Quick stats */}
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 24, marginTop: 20 }}>

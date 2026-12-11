@@ -15,6 +15,11 @@ export const Colors = {
   warning: '#FFB344',
   success: '#3DDC84',
   info: '#44AAFF',
+  // The companion's tile. Looping clips cannot carry transparency reliably
+  // across iOS and Android, so they bake this exact colour as their
+  // background and the tile matches it — the creature then reads as living
+  // in a lit alcove rather than sitting on a visible video rectangle.
+  companionTile: '#0E0E0E',
 };
 
 // Ember gradient pairs for CTAs and accents.

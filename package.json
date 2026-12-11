@@ -18,7 +18,8 @@
     "test:funnels": "node --test ./scripts/lib/funnelStats.test.mjs",
     "funnels": "node ./scripts/funnels.mjs",
     "postinstall": "patch-package",
-    "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts"
+    "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts",
+    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts"
   },
   "bin": {
     "ryzr": "./scripts/cli.mjs"

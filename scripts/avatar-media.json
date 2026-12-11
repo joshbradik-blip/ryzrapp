@@ -1,0 +1,200 @@
+{
+  "brawler-egg-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-egg-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-egg-rest": {
+    "image": ""
+  },
+  "brawler-hatchling-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-hatchling-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-hatchling-rest": {
+    "image": ""
+  },
+  "brawler-cub-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-cub-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-cub-rest": {
+    "image": ""
+  },
+  "brawler-scrapper-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-scrapper-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-scrapper-rest": {
+    "image": ""
+  },
+  "brawler-beast-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-beast-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-beast-rest": {
+    "image": ""
+  },
+  "brawler-titan-fired": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-titan-calm": {
+    "image": "",
+    "video": ""
+  },
+  "brawler-titan-rest": {
+    "image": ""
+  },
+  "runner-egg-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-egg-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-egg-rest": {
+    "image": ""
+  },
+  "runner-hatchling-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-hatchling-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-hatchling-rest": {
+    "image": ""
+  },
+  "runner-cub-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-cub-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-cub-rest": {
+    "image": ""
+  },
+  "runner-scrapper-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-scrapper-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-scrapper-rest": {
+    "image": ""
+  },
+  "runner-beast-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-beast-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-beast-rest": {
+    "image": ""
+  },
+  "runner-titan-fired": {
+    "image": "",
+    "video": ""
+  },
+  "runner-titan-calm": {
+    "image": "",
+    "video": ""
+  },
+  "runner-titan-rest": {
+    "image": ""
+  },
+  "flow-egg-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-egg-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-egg-rest": {
+    "image": ""
+  },
+  "flow-hatchling-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-hatchling-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-hatchling-rest": {
+    "image": ""
+  },
+  "flow-cub-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-cub-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-cub-rest": {
+    "image": ""
+  },
+  "flow-scrapper-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-scrapper-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-scrapper-rest": {
+    "image": ""
+  },
+  "flow-beast-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-beast-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-beast-rest": {
+    "image": ""
+  },
+  "flow-titan-fired": {
+    "image": "",
+    "video": ""
+  },
+  "flow-titan-calm": {
+    "image": "",
+    "video": ""
+  },
+  "flow-titan-rest": {
+    "image": ""
+  }
+}
