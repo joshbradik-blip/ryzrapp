@@ -285,7 +285,9 @@ python3 scripts/normalise-avatar-media.py ~/Downloads/companion -o normalised
 ```
 
 It removes the background (flood-filled in from the edges, so white eye
-glints and pale fur survive — a colour key punches holes through the face),
+glints and pale fur survive — a colour key punches holes through the face;
+enclosed gaps such as the inside of a curled tail are cleared too, as long as
+they are bigger than an eye glint),
 trims to the creature, rescales it to its stage's fill percentage, and
 centres it on a transparent square canvas. Name the file for its key —
 `flow-cub-calm.png` — and the stage comes from the name; an unrecognised name

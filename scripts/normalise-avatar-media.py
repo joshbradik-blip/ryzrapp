@@ -132,6 +132,36 @@ def strip_background(im, tol=26):
         if y < h - 1:
             q.append((x, y + 1))
 
+    # Background trapped inside the creature - the gap in a curled tail, the
+    # space between a leg and the body - is not reachable from the edges, so
+    # the fill above leaves it as an opaque patch of checkerboard. Clear any
+    # enclosed background-coloured region big enough that it cannot be an eye
+    # glint or a light fur tuft (those are tiny by comparison).
+    min_pocket = max(64, (w * h) // 8000)
+    visited = bytearray(seen)
+    for start in range(w * h):
+        if visited[start]:
+            continue
+        sx, sy = start % w, start // w
+        if not _is_background(px[sx, sy], ref, tol):
+            visited[start] = 1
+            continue
+        region = []
+        q.append((sx, sy))
+        visited[start] = 1
+        while q:
+            x, y = q.popleft()
+            region.append(y * w + x)
+            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= nx < w and 0 <= ny < h:
+                    j = ny * w + nx
+                    if not visited[j] and _is_background(px[nx, ny], ref, tol):
+                        visited[j] = 1
+                        q.append((nx, ny))
+        if len(region) >= min_pocket:
+            for j in region:
+                seen[j] = 1
+
     mask = Image.frombytes("L", (w, h), bytes(255 if b else 0 for b in seen))
     # Feather by a hair so the cut edge is not a hard jaggy, then use it as
     # alpha. Without this the creature gets a stair-stepped outline that is
