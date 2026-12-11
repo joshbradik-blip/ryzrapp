@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeAvatar,
+  expressionForMood,
   moodFor,
   stageFor,
   vitalityGainForWorkoutToday,
@@ -10,6 +11,7 @@ import {
   VITALITY_PER_WORKOUT_DAY,
   dayKey,
 } from './avatar';
+import { avatarMediaFilenames } from './avatarMedia';
 
 // Helper: n consecutive day keys ending on `end` (inclusive).
 function daysUpTo(end: string, n: number): string[] {
@@ -211,4 +213,48 @@ test('a workout on a day with no recorded visit also earns the open-day award', 
     vitalityGainForWorkoutToday({ openDays: [], workoutDays: [], today: TODAY }),
     VITALITY_PER_OPEN_DAY + VITALITY_PER_WORKOUT_DAY
   );
+});
+
+// --- art ------------------------------------------------------------------
+
+test('every mood maps to one of the three generated expressions', () => {
+  const moods = ['new', 'fired_up', 'happy', 'content', 'sleepy', 'cold'] as const;
+  const valid = ['fired', 'calm', 'rest'];
+  for (const m of moods) {
+    assert.ok(valid.includes(expressionForMood(m)), `${m} mapped outside the art set`);
+  }
+});
+
+test('only training today earns the fired expression', () => {
+  assert.equal(expressionForMood('fired_up'), 'fired');
+  for (const m of ['new', 'happy', 'content', 'sleepy', 'cold'] as const) {
+    assert.notEqual(expressionForMood(m), 'fired', `${m} must not look triumphant`);
+  }
+});
+
+test('the dimmed moods get the eyes-closed art, not a tinted awake face', () => {
+  assert.equal(expressionForMood('sleepy'), 'rest');
+  assert.equal(expressionForMood('cold'), 'rest');
+  // The awake moods must NOT use it, or the creature looks asleep while lit.
+  for (const m of ['new', 'fired_up', 'happy', 'content'] as const) {
+    assert.notEqual(expressionForMood(m), 'rest', `${m} must be awake`);
+  }
+});
+
+test('all three expressions are actually used — no dead art', () => {
+  const used = new Set(
+    (['new', 'fired_up', 'happy', 'content', 'sleepy', 'cold'] as const).map(expressionForMood)
+  );
+  assert.equal(used.size, 3, 'an unused expression means wasted generation work');
+});
+
+test('the art set is exactly three files per stage', () => {
+  const files = avatarMediaFilenames(STAGES);
+  assert.equal(files.length, STAGES.length * 3);
+  assert.equal(new Set(files).size, files.length, 'filenames must be unique');
+  for (const s of STAGES) {
+    assert.ok(files.includes(`${s.id}-fired.png`), `missing ${s.id}-fired.png`);
+    assert.ok(files.includes(`${s.id}-calm.png`), `missing ${s.id}-calm.png`);
+    assert.ok(files.includes(`${s.id}-rest.png`), `missing ${s.id}-rest.png`);
+  }
 });

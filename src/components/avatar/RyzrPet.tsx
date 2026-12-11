@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View, ViewStyle } from 'react-native';
+import React, { useEffect, useId, useState } from 'react';
+import { Animated, ViewStyle } from 'react-native';
+import { usePetMotion } from './usePetMotion';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Colors } from '../../constants/theme';
 import { AvatarMood } from '../../lib/avatar';
@@ -99,37 +100,8 @@ export function RyzrPet({ stage, mood, glow, size = 96, crack = 0, animate = tru
   const fireFill = `pet-fire-${uid}`;
 
   // --- motion -------------------------------------------------------------
-  const breath = useRef(new Animated.Value(0)).current;
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const { scale, moving } = usePetMotion(glow, animate);
   const [blinking, setBlinking] = useState(false);
-  const moving = animate && !reduceMotion;
-
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((on) => { if (alive) setReduceMotion(on); })
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
-    return () => { alive = false; sub?.remove?.(); };
-  }, []);
-
-  useEffect(() => {
-    if (!moving) {
-      breath.setValue(0);
-      return;
-    }
-    // A dim creature breathes slowly — the drop in pace is as much of the
-    // "it misses you" signal as the colour is.
-    const period = 1500 + (1 - glow) * 2200;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breath, { toValue: 1, duration: period, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(breath, { toValue: 0, duration: period, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [moving, glow, breath]);
 
   useEffect(() => {
     // Blinking is what makes it feel alive. A sleeping creature has its eyes
@@ -146,8 +118,6 @@ export function RyzrPet({ stage, mood, glow, size = 96, crack = 0, animate = tru
     schedule();
     return () => clearTimeout(timer);
   }, [moving, asleep, tier.legs]);
-
-  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
 
   // --- colour -------------------------------------------------------------
   const cool = 1 - Math.max(0, Math.min(1, glow)); // 0 = fully lit, 1 = ash

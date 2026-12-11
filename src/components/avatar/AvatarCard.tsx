@@ -5,7 +5,7 @@ import { Colors, Gradients } from '../../constants/theme';
 import { SectionLabel } from '../ui/SectionLabel';
 import { AvatarState, STAGES } from '../../lib/avatar';
 import { useAvatarStore } from '../../store/avatarStore';
-import { RyzrPet } from './RyzrPet';
+import { CompanionArt } from './CompanionArt';
 
 interface Props {
   avatar: AvatarState;
@@ -64,8 +64,8 @@ export function AvatarCard({ avatar, style }: Props) {
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <RyzrPet
-          stage={avatar.stage.index}
+        <CompanionArt
+          stage={avatar.stage}
           mood={avatar.mood}
           glow={avatar.glow}
           size={84}

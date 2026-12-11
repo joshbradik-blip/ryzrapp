@@ -17,7 +17,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { ACTIVITIES } from '../../constants/activities';
 import { Colors } from '../../constants/theme';
-import { RyzrPet } from '../../components/avatar/RyzrPet';
+import { CompanionArt } from '../../components/avatar/CompanionArt';
 import { useAvatar } from '../../store/avatarStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
@@ -348,8 +348,8 @@ export function ProfileScreen() {
           {/* The companion stands in for the old initials circle — it is the
               one thing on this screen that is uniquely the user's, and it is
               earned rather than typed in. */}
-          <RyzrPet
-            stage={avatar.stage.index}
+          <CompanionArt
+            stage={avatar.stage}
             mood={avatar.mood}
             glow={avatar.glow}
             size={132}

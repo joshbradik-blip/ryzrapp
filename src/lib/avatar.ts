@@ -79,6 +79,31 @@ const MOOD_COPY: Record<AvatarMood, { line: string; glow: number }> = {
   cold: { line: 'Gone cold. One workout brings it back.', glow: 0.28 },
 };
 
+/**
+ * Which piece of art a mood is drawn with.
+ *
+ * Five moods share three images on purpose. A dimmed creature needs closed
+ * eyes — tinting a wide-awake grinning face cooler does not read as "it
+ * misses you", it reads as a rendering bug. Three expressions is the fewest
+ * that makes the mood ladder honest; `glow` then separates the pairs that
+ * share one (happy from content, sleepy from cold) by brightness alone,
+ * which IS a thing a tint can do convincingly.
+ */
+export type AvatarExpression = 'fired' | 'calm' | 'rest';
+
+export function expressionForMood(mood: AvatarMood): AvatarExpression {
+  switch (mood) {
+    case 'fired_up':
+      return 'fired';
+    case 'sleepy':
+    case 'cold':
+      return 'rest';
+    // 'new', 'happy' and 'content' are all awake and unremarkable.
+    default:
+      return 'calm';
+  }
+}
+
 export interface AvatarInput {
   /** Distinct local day keys the app was opened. Duplicates and order are
    *  tolerated; they are de-duplicated here. */

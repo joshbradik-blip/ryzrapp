@@ -88,24 +88,54 @@ OTA with no migration.
 
 ## The art
 
-The creature is drawn procedurally rather than loaded as art: it ships over
-OTA with no files in the `exercise-media` bucket, scales to any size without
-per-density assets, and takes its colours from `Colors` so it cannot drift
-from the theme. The trade is that it is a stylised ember cub rather than
-illustrated art.
+The companion is **generated art with a procedural fallback**.
 
-If hand-drawn or AI-generated art replaces it, keep `RyzrPet`'s props — every
-caller talks to it through `stage`/`mood`/`glow` only, so the swap stays local
-to that one file.
+`CompanionArt` resolves a PNG per stage and expression from the public
+Supabase `exercise-media` bucket under a `companion/` prefix:
 
-Two things in there are easy to break:
+```
+exercise-media/companion/{stageId}-{expression}.png
+```
+
+Six stages times three expressions — `fired`, `calm`, `rest` — is 18 files.
+Five moods share three images because a dimmed creature needs closed eyes:
+tinting a wide-awake grinning face cooler reads as a rendering bug, not as
+sadness. `glow` separates the pairs that share art (happy from content,
+sleepy from cold) by brightness, which is the one thing a tint does
+convincingly. `expressionForMood()` owns that mapping and is tested.
+
+Every file is optional, **per stage and expression** — not all-or-nothing.
+`CompanionArt` remembers *which* image failed, so a missing `titan-rest.png`
+does not push `titan-fired.png` to the fallback too. Art can be uploaded one
+stage at a time with no app release.
+
+Prompts, the generation order that keeps the character consistent, and the
+model notes: `docs/avatar-image-prompts.md`. Upload with
+`scripts/avatar-media.json` + `node scripts/upload-avatar-media.mjs`
+(`--check` validates keys without uploading).
+
+**Transparency is a hard requirement.** The companion is drawn on
+`#1A1A1A` on the Today card and `#0A0A0A` on the Profile hero. Any baked-in
+background shows as a rectangle on at least one of them.
+
+### The fallback: `RyzrPet`
+
+A procedural `react-native-svg` creature, drawn entirely in code. It shipped
+first, before any art existed, and it stays as the fallback: it needs no
+files, scales to any size, and takes its colours from `Colors`. Nothing can
+make the companion render as an empty box.
+
+Both creatures share `usePetMotion` so they breathe identically and both
+respect Reduce Motion.
+
+Two things in `RyzrPet` are easy to break:
 
 - **Gradient ids must stay unique per instance.** SVG ids are document-global.
   Two pets sharing an id both resolve `url(#...)` to whichever mounted first,
   so every creature renders in the first one's colours and the dimming
   silently stops working. `useId` provides the suffix.
-- **The stage-up banner is driven by local state, not by
-  `stage.index > seenStage`.** Marking the stage seen is what stops the banner
+- **The stage-up banner is driven by local state**, not by
+  `stage.index > seenStage`. Marking the stage seen is what stops the banner
   returning next launch, but it also makes that comparison false immediately —
   read directly, the banner flashes for one frame and disappears.
 
@@ -116,6 +146,8 @@ Two things in there are easy to break:
   `openDays` is the one field worth moving to a table — and per the migration
   rule in `CLAUDE.md`, that migration must grant the Data API roles.
 - No naming. Users cannot name the creature.
+- No image prefetching. Art loads on first view and is then cached by the
+  platform image cache; the procedural pet covers the gap.
 - No remote kill switch. Add an `app_config` flag if it needs one.
 - Day rollover is only picked up at launch, not while the app sits open across
   midnight.

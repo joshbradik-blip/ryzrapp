@@ -13,7 +13,7 @@ import { Colors } from '../../constants/theme';
 import { haptic } from '../../lib/feedback';
 import { maybeRequestReview } from '../../lib/review';
 import { RefuelCard } from '../../components/workout/RefuelCard';
-import { RyzrPet } from '../../components/avatar/RyzrPet';
+import { CompanionArt } from '../../components/avatar/CompanionArt';
 import { useAvatar, pendingWorkoutGain } from '../../store/avatarStore';
 import { stageFor } from '../../lib/avatar';
 import { preloadPostWorkoutAd, onWorkoutCompletedForAds } from '../../lib/ads';
@@ -273,8 +273,8 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
               padding: 12,
               marginBottom: 12,
             }}>
-              <RyzrPet
-                stage={avatarAfter.stage.index}
+              <CompanionArt
+                stage={avatarAfter.stage}
                 mood="fired_up"
                 glow={1}
                 size={64}
