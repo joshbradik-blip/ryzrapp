@@ -271,6 +271,41 @@ at it in the app before starting Brawler — a systematic problem found on file
 
 ---
 
+## Normalising what the model gives you
+
+Image models are reliably bad at three of the requirements above and fine at
+the rest, so rather than fight them in the prompt, fix them mechanically:
+
+```bash
+python3 scripts/normalise-avatar-media.py ~/Downloads/companion --check
+```
+
+```bash
+python3 scripts/normalise-avatar-media.py ~/Downloads/companion -o normalised
+```
+
+It removes the background (flood-filled in from the edges, so white eye
+glints and pale fur survive — a colour key punches holes through the face),
+trims to the creature, rescales it to its stage's fill percentage, and
+centres it on a transparent square canvas. Name the file for its key —
+`flow-cub-calm.png` — and the stage comes from the name; an unrecognised name
+is skipped loudly rather than framed wrong silently.
+
+**This means aspect ratio and framing stop mattering for stills.** Generate at
+whatever shape the model is happiest with. What still matters is a cleanly
+separable background and no shadow or ground plane — a cast shadow becomes a
+grey smear in the alpha, and a ground plane merges with the creature's feet.
+
+A model that *paints* a checkerboard instead of writing an alpha channel is
+handled too; that is a very common failure and it is indistinguishable from
+real transparency by eye.
+
+Clips go through the same command and are padded to square on the tile
+colour, with audio stripped and H.264 out. Padding, not recentring — the
+script does not track a creature frame by frame — so clips do still want
+square-ish framing and the right background. `--check` warns when a clip's
+corner pixel is far from `#0E0E0E`.
+
 ## Uploading
 
 Fill the URLs into `scripts/avatar-media.json` — it already holds all 54 keys,

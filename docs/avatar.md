@@ -130,7 +130,11 @@ too. Art can be uploaded one character or one stage at a time with no app
 release.
 
 Prompts, the composition recipe, the generation order that keeps a character
-consistent and the QA checklist: `docs/avatar-image-prompts.md`. Upload with
+consistent and the QA checklist: `docs/avatar-image-prompts.md`.
+`scripts/normalise-avatar-media.py` takes generated art to what the app needs
+— background stripped to real alpha, creature trimmed, rescaled to its
+stage's fill percentage and centred on a square canvas — so aspect ratio and
+framing do not have to be fought for in the prompt. Upload with
 `scripts/avatar-media.json` + `node scripts/upload-avatar-media.mjs`
 (`--check` validates keys and reports coverage without uploading).
 
