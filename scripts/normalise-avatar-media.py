@@ -177,14 +177,28 @@ def content_bbox(im, threshold=24):
     return a.point(lambda v: 255 if v > threshold else 0).getbbox()
 
 
+def has_real_alpha(im):
+    """True only when the alpha channel actually cuts something out.
+
+    Many exports are RGBA with every pixel fully opaque - often over a painted
+    checkerboard - which is no transparency at all. Trusting the mode alone
+    leaves that background in place.
+    """
+    if not (im.mode in ("RGBA", "LA") or "transparency" in im.info):
+        return False
+    a = im.convert("RGBA").getchannel("A")
+    lo, _ = a.getextrema()
+    if lo == 255:  # opaque everywhere
+        return False
+    return a.point(lambda v: 255 if v > 24 else 0).getbbox() is not None
+
+
 def normalise_still(src, dst, size, stage, tol):
     im = Image.open(src)
-    had_alpha = im.mode in ("RGBA", "LA") or "transparency" in im.info
+    had_alpha = has_real_alpha(im)
     if had_alpha:
         im = im.convert("RGBA")
-        if content_bbox(im) is None:  # alpha present but empty
-            had_alpha = False
-    if not had_alpha:
+    else:
         im = strip_background(im, tol)
 
     box = content_bbox(im)
@@ -311,7 +325,7 @@ def main():
                     print(f"  clip  {name} -> {dst_name}{note}")
                 else:
                     im = Image.open(src)
-                    has_a = im.mode in ("RGBA", "LA") or "transparency" in im.info
+                    has_a = has_real_alpha(im)
                     print(f"  still {name} -> {dst_name}  {im.size[0]}x{im.size[1]}"
                           f"  alpha={'yes' if has_a else 'NO, will strip'}"
                           f"  fill->{int(STAGE_FILL[stage]*100)}%")
