@@ -13,6 +13,9 @@ import { Colors } from '../../constants/theme';
 import { haptic } from '../../lib/feedback';
 import { maybeRequestReview } from '../../lib/review';
 import { RefuelCard } from '../../components/workout/RefuelCard';
+import { RyzrPet } from '../../components/avatar/RyzrPet';
+import { useAvatar, pendingWorkoutGain } from '../../store/avatarStore';
+import { stageFor } from '../../lib/avatar';
 import { preloadPostWorkoutAd, onWorkoutCompletedForAds } from '../../lib/ads';
 
 type Props = NativeStackScreenProps<TodayStackParamList, 'WorkoutComplete'>;
@@ -75,6 +78,19 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
   }, []);
 
   const beatenPRs = prs.filter((p) => p.prevBestDisplay !== null);
+
+  // The companion, counting the session that has just finished. `saveSession`
+  // has not round-tripped yet when this screen mounts, so history alone would
+  // still show yesterday's creature and the growth would appear to come from
+  // nowhere.
+  const avatarAfter = useAvatar({ assumeWorkoutToday: true });
+  // Captured once on mount: after `saveSession` lands, the gain would read as
+  // 0 because today is already a workout day.
+  const gain = useRef(pendingWorkoutGain()).current;
+  const stageBefore = useRef(
+    stageFor(Math.max(0, avatarAfter.vitality - gain)).index
+  ).current;
+  const leveledUp = avatarAfter.stage.index > stageBefore;
 
   useEffect(() => {
     haptic.success();
@@ -238,6 +254,39 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
               <View>
                 <Text style={{ color: Colors.primary, fontWeight: '900', fontSize: 18 }}>Session complete!</Text>
                 <Text style={{ color: Colors.textSecondary, fontSize: 13 }}>Keep it going — train again tomorrow</Text>
+              </View>
+            </View>
+          )}
+
+          {/* What the session did for the companion. Shown above the
+              actions: it is a reward for the work just done, not an advert. */}
+          {gain > 0 && (
+            <View style={{
+              width: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              backgroundColor: Colors.surface,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: leveledUp ? Colors.primary : Colors.border,
+              padding: 12,
+              marginBottom: 12,
+            }}>
+              <RyzrPet
+                stage={avatarAfter.stage.index}
+                mood="fired_up"
+                glow={1}
+                size={64}
+                crack={avatarAfter.stage.index === 0 ? avatarAfter.progressToNext : 0}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '800' }}>
+                  {leveledUp ? `It grew into ${avatarAfter.stage.name}!` : `${avatarAfter.stage.name} fed`}
+                </Text>
+                <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
+                  +{gain} vitality from this session
+                </Text>
               </View>
             </View>
           )}

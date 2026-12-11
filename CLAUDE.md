@@ -47,6 +47,12 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - Predesigned workout programs: focused sections (Flexibility, Balance, Strength, ...) backed by the Supabase `workout_programs` + `workout_program_exercises` tables (`src/lib/programs.ts`). Add/retune/retire a program in the Table Editor — no build, no OTA. `exercise_id` resolves against `src/constants/exercises.ts`; ids an installed build doesn't know are skipped, and a program left with no resolvable exercises is dropped rather than shown empty. `programToWorkout()` turns one into a `Workout` the normal session flow runs. Free for everyone; the `is_premium` column exists but nothing reads it
 - Ads: one AdMob interstitial after Done on a completed workout, free users only, none in the first 3 workouts, never mid-session (`src/lib/ads.ts`). Remote off switch: `app_config.post_workout_ads_enabled`. Native module — needs a new build, not OTA. Real AdMob App IDs are in `app.json`; the interstitial ad unit IDs are constants in `src/lib/ads.ts` (dev builds always use Google's test ads). Setup notes and remaining store steps: `docs/admob-setup.md`
 
+## Companion avatar
+- A creature on the Today tab and Profile hero that grows with consistency: +2 vitality per distinct day the app is opened, +8 per distinct day with a logged workout, across six stages (Ember Egg → Hatchling → Ember Cub → Scrapper → Beast → Titan). Free for everyone.
+- **Vitality never decreases.** Time away dims the creature (colour, flame, pace, closed eyes) via a `glow` value and never shrinks it or takes a stage back. Mood reads workout recency only — opening the app must not keep it bright. Both rules are pinned by `npm run test:avatar`.
+- Model is pure TS in `src/lib/avatar.ts` (no RN imports, like `pose`/`usageCost`). `src/store/avatarStore.ts` owns only the open-day keys in AsyncStorage; workout days are derived from `historyStore` so the creature can't drift from real training history. Local-only — no table, no migration, ships via OTA.
+- The creature is procedural `react-native-svg` in `src/components/avatar/RyzrPet.tsx`, not art files. Its gradient ids must stay unique per instance (`useId`) — SVG ids are document-global and a shared id makes every pet render in the first one's colours. Full notes: `docs/avatar.md`
+
 ## Cost telemetry
 - Every Claude call writes a row to the Supabase `api_usage` table via `logUsage()` in `src/lib/usage.ts`, called from the `callAnthropic`/`callWorkoutCoach` choke points in `src/lib/anthropic.ts`. Each call site passes a stable `feature` label — renaming one splits its history. Cost maths lives in `src/lib/usageCost.ts` (pure TS, no imports, `npm run test:usage`); `PRICING` there is hardcoded and must be kept in step with published rates. Queries to read it: `docs/api-cost.md`
 
@@ -61,10 +67,10 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - All screens built and wired up
 - Auth flow: Welcome → Sign Up / Login
 - Onboarding: 5-step flow → AI plan generation → Main tabs
-- Today tab: streak badge, recovery-readiness card (wearable HRV/RHR/sleep → `src/lib/readiness.ts`), injury-risk card (`src/lib/injuryRisk.ts`), workout card, real stat tiles, session tracking, rest timer, form coach, AI coach chat with voice input/output (`CoachChatSheet.tsx`)
+- Today tab: streak badge, companion avatar card, recovery-readiness card (wearable HRV/RHR/sleep → `src/lib/readiness.ts`), injury-risk card (`src/lib/injuryRisk.ts`), workout card, real stat tiles, session tracking, rest timer, form coach, AI coach chat with voice input/output (`CoachChatSheet.tsx`)
 - Progress tab: training volume card, muscle-group heatmap, calendar heatmap, strength chart, PRs, body weight
 - Store tab: Premium subscription cards + Amazon gear storefront
-- Profile tab: real stats, settings, regenerate plan, sign out
+- Profile tab: companion avatar as the hero, real stats, settings, regenerate plan, sign out
 - (Social removed in 1.0.8 — to be rebuilt once the user base grows)
 
 ## Design language

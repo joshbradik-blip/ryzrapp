@@ -17,6 +17,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { ACTIVITIES } from '../../constants/activities';
 import { Colors } from '../../constants/theme';
+import { RyzrPet } from '../../components/avatar/RyzrPet';
+import { useAvatar } from '../../store/avatarStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
@@ -111,6 +113,7 @@ export function ProfileScreen() {
   const { isPremium } = useSubscriptionStore();
   const { setWorkouts, setTodayWorkout } = useWorkoutStore();
   const { totalSessions, currentStreak, bestWeights, fetchHistory } = useHistoryStore();
+  const avatar = useAvatar();
   const connectedWearables = useWearablesStore((s) => s.connected);
 
   const promptPremium = usePremiumPrompt();
@@ -337,29 +340,25 @@ export function ProfileScreen() {
     ]);
   };
 
-  const initials = profile?.name
-    ? profile.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
-    : '?';
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
         {/* Profile header */}
         <View style={{ alignItems: 'center', padding: 32, paddingBottom: 24 }}>
-          <View style={{
-            width: 88,
-            height: 88,
-            borderRadius: 44,
-            backgroundColor: Colors.primary + '22',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderWidth: 3,
-            borderColor: Colors.primary,
-            marginBottom: 14,
-          }}>
-            <Text style={{ color: Colors.primary, fontSize: 30, fontWeight: '900' }}>{initials}</Text>
-          </View>
-          <Text style={{ color: Colors.text, fontSize: 22, fontWeight: '900' }}>{profile?.name ?? 'Athlete'}</Text>
+          {/* The companion stands in for the old initials circle — it is the
+              one thing on this screen that is uniquely the user's, and it is
+              earned rather than typed in. */}
+          <RyzrPet
+            stage={avatar.stage.index}
+            mood={avatar.mood}
+            glow={avatar.glow}
+            size={132}
+            crack={avatar.stage.index === 0 ? avatar.progressToNext : 0}
+          />
+          <Text style={{ color: Colors.text, fontSize: 22, fontWeight: '900', marginTop: 6 }}>{profile?.name ?? 'Athlete'}</Text>
+          <Text style={{ color: Colors.muted, fontSize: 13, fontWeight: '600', marginTop: 3 }}>
+            {avatar.stage.name} · {avatar.vitality} vitality
+          </Text>
           {isPremium && (
             <View style={{
               marginTop: 8, paddingHorizontal: 14, paddingVertical: 4,

@@ -1,0 +1,185 @@
+// The RYZR companion: a creature that grows with the user's consistency.
+//
+// Two deliberate design rules live in here, and both matter more than the
+// maths:
+//
+//  1. VITALITY NEVER GOES DOWN. Every day the app is opened and every day a
+//     workout is logged adds to a running total that is only ever summed from
+//     history — there is no decay term, so there is no way for a user to come
+//     back from a holiday and find weeks of progress deleted. That failure
+//     mode is the single fastest way to turn a retention feature into an
+//     uninstall.
+//  2. ABSENCE SHOWS IN MOOD, NOT SIZE. Time away from training dims the
+//     creature, slows it down and changes what it says, and one workout
+//     restores it completely. All of the urgency, none of the loss.
+//
+// Opening the app is cheap, so it is worth little and it is NOT what the mood
+// reads from — otherwise someone could keep the creature bright and happy
+// while never training once. Mood is driven purely by workout recency.
+//
+// Pure TypeScript on purpose: no React, no React Native, no I/O. The caller
+// supplies the day keys, this returns a plain object, and `avatar.test.ts`
+// pins the whole ladder (`npm run test:avatar`).
+
+/** Local calendar day as `YYYY-MM-DD`. Local, not UTC: a workout at 11pm
+ *  belongs to the day the user thinks they trained on. Duplicated rather than
+ *  imported from `lib/nutrition` to keep this module dependency-free. */
+export function dayKey(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Vitality earned for a distinct calendar day the app was opened. */
+export const VITALITY_PER_OPEN_DAY = 2;
+/** Extra vitality for a distinct calendar day with at least one workout, on
+ *  top of the open-day award. A workout day is therefore worth 8 — four times
+ *  a bare visit, which is the "grows faster when they log a workout" rule. */
+export const VITALITY_PER_WORKOUT_DAY = 6;
+
+export type AvatarMood = 'new' | 'fired_up' | 'happy' | 'content' | 'sleepy' | 'cold';
+
+export interface AvatarStage {
+  /** Index, 0-based. Also the art tier in `RyzrPet`. */
+  readonly index: number;
+  readonly id: 'egg' | 'hatchling' | 'cub' | 'scrapper' | 'beast' | 'titan';
+  readonly name: string;
+  /** Minimum vitality to reach this stage. */
+  readonly at: number;
+}
+
+// Thresholds are tuned against a realistic 4-workouts-a-week user who opens
+// the app daily: 7 x 2 + 4 x 6 = 38 vitality a week.
+//   first workout  -> hatches the egg the same day (8)
+//   end of week 1  -> Cub
+//   week 2-3       -> Scrapper
+//   ~week 5        -> Beast
+//   ~week 9        -> Titan
+// Someone who only ever opens the app earns 14 a week and takes over a month
+// to reach Cub, which is the intended gap between showing up and training.
+export const STAGES: readonly AvatarStage[] = [
+  { index: 0, id: 'egg', name: 'Ember Egg', at: 0 },
+  { index: 1, id: 'hatchling', name: 'Hatchling', at: 8 },
+  { index: 2, id: 'cub', name: 'Ember Cub', at: 30 },
+  { index: 3, id: 'scrapper', name: 'Scrapper', at: 80 },
+  { index: 4, id: 'beast', name: 'Beast', at: 160 },
+  { index: 5, id: 'titan', name: 'Titan', at: 300 },
+];
+
+/** Mood thresholds, in days since the last logged workout. */
+const MOOD_COPY: Record<AvatarMood, { line: string; glow: number }> = {
+  // `glow` is a 0..1 brightness the renderer multiplies into fill opacity,
+  // flame size and animation speed. It is the whole of the "dim" mechanic.
+  new: { line: "Log a workout to crack the shell.", glow: 0.82 },
+  fired_up: { line: "Fired up — you trained today.", glow: 1 },
+  happy: { line: 'Glowing from yesterday’s session.', glow: 0.92 },
+  content: { line: 'Warm and waiting on you.', glow: 0.78 },
+  sleepy: { line: 'Getting sleepy — it misses training.', glow: 0.5 },
+  cold: { line: 'Gone cold. One workout brings it back.', glow: 0.28 },
+};
+
+export interface AvatarInput {
+  /** Distinct local day keys the app was opened. Duplicates and order are
+   *  tolerated; they are de-duplicated here. */
+  openDays: readonly string[];
+  /** Distinct local day keys with at least one completed workout. */
+  workoutDays: readonly string[];
+  /** Today, as a day key. Injected so tests don't depend on the clock. */
+  today?: string;
+}
+
+export interface AvatarState {
+  vitality: number;
+  stage: AvatarStage;
+  mood: AvatarMood;
+  moodLine: string;
+  /** 0..1 brightness/liveliness for the renderer. */
+  glow: number;
+  /** Whole days since the last workout; null if the user has never logged one. */
+  daysSinceWorkout: number | null;
+  openDayCount: number;
+  workoutDayCount: number;
+  /** Vitality at which the next stage unlocks; null at the final stage. */
+  nextStageAt: number | null;
+  /** 0..1 progress through the current stage; 1 at the final stage. */
+  progressToNext: number;
+  /** True once the creature has reached the last stage. */
+  maxed: boolean;
+}
+
+function wholeDaysBetween(fromKey: string, toKey: string): number {
+  // Parsed as noon UTC so daylight-saving shifts can never round a difference
+  // to the wrong whole day.
+  const parse = (k: string) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return Date.UTC(y, m - 1, d, 12);
+  };
+  return Math.round((parse(toKey) - parse(fromKey)) / 86400000);
+}
+
+export function stageFor(vitality: number): AvatarStage {
+  let out = STAGES[0];
+  for (const s of STAGES) if (vitality >= s.at) out = s;
+  return out;
+}
+
+export function moodFor(daysSinceWorkout: number | null): AvatarMood {
+  if (daysSinceWorkout === null) return 'new';
+  if (daysSinceWorkout <= 0) return 'fired_up';
+  if (daysSinceWorkout === 1) return 'happy';
+  if (daysSinceWorkout <= 3) return 'content';
+  if (daysSinceWorkout <= 6) return 'sleepy';
+  return 'cold';
+}
+
+export function computeAvatar(input: AvatarInput): AvatarState {
+  const today = input.today ?? dayKey();
+
+  // A workout day counts as an open day whether or not the app recorded the
+  // visit — you cannot log a session without opening the app, and on a fresh
+  // install the backfilled history would otherwise be worth less than it was.
+  const open = new Set(input.openDays);
+  const workouts = new Set(input.workoutDays);
+  for (const d of workouts) open.add(d);
+
+  const openDayCount = open.size;
+  const workoutDayCount = workouts.size;
+  const vitality =
+    openDayCount * VITALITY_PER_OPEN_DAY + workoutDayCount * VITALITY_PER_WORKOUT_DAY;
+
+  const stage = stageFor(vitality);
+
+  const lastWorkout = [...workouts].sort().pop() ?? null;
+  // Clamped at 0: a day key ahead of "today" (a clock change, or history
+  // synced from a device in another timezone) must not read as negative days.
+  const daysSinceWorkout =
+    lastWorkout === null ? null : Math.max(0, wholeDaysBetween(lastWorkout, today));
+
+  const mood = moodFor(daysSinceWorkout);
+  const next = STAGES[stage.index + 1] ?? null;
+  const span = next ? next.at - stage.at : 0;
+
+  return {
+    vitality,
+    stage,
+    mood,
+    moodLine: MOOD_COPY[mood].line,
+    glow: MOOD_COPY[mood].glow,
+    daysSinceWorkout,
+    openDayCount,
+    workoutDayCount,
+    nextStageAt: next ? next.at : null,
+    progressToNext: next && span > 0 ? Math.min(1, (vitality - stage.at) / span) : 1,
+    maxed: next === null,
+  };
+}
+
+/** Vitality a workout logged today would add, given what is already banked.
+ *  Used by the post-workout screen to show the gain the user just earned. */
+export function vitalityGainForWorkoutToday(input: AvatarInput): number {
+  const today = input.today ?? dayKey();
+  if (input.workoutDays.includes(today)) return 0; // already counted today
+  const alreadyOpen = input.openDays.includes(today);
+  return VITALITY_PER_WORKOUT_DAY + (alreadyOpen ? 0 : VITALITY_PER_OPEN_DAY);
+}

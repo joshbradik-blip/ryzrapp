@@ -1,0 +1,214 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computeAvatar,
+  moodFor,
+  stageFor,
+  vitalityGainForWorkoutToday,
+  STAGES,
+  VITALITY_PER_OPEN_DAY,
+  VITALITY_PER_WORKOUT_DAY,
+  dayKey,
+} from './avatar';
+
+// Helper: n consecutive day keys ending on `end` (inclusive).
+function daysUpTo(end: string, n: number): string[] {
+  const [y, m, d] = end.split('-').map(Number);
+  const out: string[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const t = new Date(Date.UTC(y, m - 1, d - i, 12));
+    out.push(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+const TODAY = '2026-06-15';
+
+test('a brand new user has an egg, no mood history and no vitality', () => {
+  const a = computeAvatar({ openDays: [], workoutDays: [], today: TODAY });
+  assert.equal(a.vitality, 0);
+  assert.equal(a.stage.id, 'egg');
+  assert.equal(a.mood, 'new');
+  assert.equal(a.daysSinceWorkout, null);
+  assert.equal(a.maxed, false);
+});
+
+test('an open day is worth less than a workout day', () => {
+  const open = computeAvatar({ openDays: [TODAY], workoutDays: [], today: TODAY });
+  const trained = computeAvatar({ openDays: [TODAY], workoutDays: [TODAY], today: TODAY });
+  assert.equal(open.vitality, VITALITY_PER_OPEN_DAY);
+  assert.equal(trained.vitality, VITALITY_PER_OPEN_DAY + VITALITY_PER_WORKOUT_DAY);
+  assert.ok(trained.vitality > open.vitality * 3, 'a workout should be worth several visits');
+});
+
+test('the very first workout hatches the egg the same day', () => {
+  const a = computeAvatar({ openDays: [TODAY], workoutDays: [TODAY], today: TODAY });
+  assert.equal(a.stage.id, 'hatchling');
+  assert.equal(a.mood, 'fired_up');
+});
+
+test('duplicate day keys are counted once', () => {
+  const a = computeAvatar({
+    openDays: [TODAY, TODAY, TODAY],
+    workoutDays: [TODAY, TODAY],
+    today: TODAY,
+  });
+  assert.equal(a.openDayCount, 1);
+  assert.equal(a.workoutDayCount, 1);
+  assert.equal(a.vitality, VITALITY_PER_OPEN_DAY + VITALITY_PER_WORKOUT_DAY);
+});
+
+test('a workout day counts as an open day even if the visit was never recorded', () => {
+  // History synced on a fresh install: workout days exist, openDays is empty.
+  const a = computeAvatar({ openDays: [], workoutDays: daysUpTo(TODAY, 4), today: TODAY });
+  assert.equal(a.openDayCount, 4);
+  assert.equal(a.vitality, 4 * (VITALITY_PER_OPEN_DAY + VITALITY_PER_WORKOUT_DAY));
+});
+
+// --- the rule that matters most -------------------------------------------
+
+test('vitality never decreases, however long the user is away', () => {
+  const trained = daysUpTo('2026-01-10', 20); // 20 workout days, long ago
+  const near = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-10' });
+  const far = computeAvatar({ openDays: trained, workoutDays: trained, today: '2027-01-10' });
+  assert.equal(far.vitality, near.vitality, 'a year away must not cost vitality');
+  assert.equal(far.stage.id, near.stage.id, 'a year away must not cost a stage');
+});
+
+test('absence dims the creature instead of shrinking it', () => {
+  const trained = daysUpTo('2026-01-10', 20);
+  const near = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-10' });
+  const far = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-03-10' });
+  assert.equal(far.mood, 'cold');
+  assert.ok(far.glow < near.glow, 'time away should lower glow');
+  assert.ok(far.glow > 0, 'glow should never reach zero — the creature is dim, not dead');
+});
+
+test('one workout restores full glow after a long absence', () => {
+  const old = daysUpTo('2026-01-10', 20);
+  const back = computeAvatar({
+    openDays: [...old, TODAY],
+    workoutDays: [...old, TODAY],
+    today: TODAY,
+  });
+  assert.equal(back.mood, 'fired_up');
+  assert.equal(back.glow, 1);
+});
+
+// --- mood ladder ----------------------------------------------------------
+
+test('mood steps down with days since the last workout', () => {
+  assert.equal(moodFor(null), 'new');
+  assert.equal(moodFor(0), 'fired_up');
+  assert.equal(moodFor(1), 'happy');
+  assert.equal(moodFor(2), 'content');
+  assert.equal(moodFor(3), 'content');
+  assert.equal(moodFor(4), 'sleepy');
+  assert.equal(moodFor(6), 'sleepy');
+  assert.equal(moodFor(7), 'cold');
+  assert.equal(moodFor(400), 'cold');
+});
+
+test('opening the app daily cannot keep the creature bright without training', () => {
+  // 30 straight days of opening the app, one workout a month ago.
+  const opens = daysUpTo(TODAY, 30);
+  const a = computeAvatar({ openDays: opens, workoutDays: [opens[0]], today: TODAY });
+  assert.equal(a.mood, 'cold', 'mood must read workout recency, not visits');
+  assert.ok(a.vitality > 0, 'visits should still have earned vitality');
+});
+
+test('glow is monotonic down the mood ladder', () => {
+  const order = [0, 1, 2, 4, 7];
+  const glows = order.map((d) =>
+    computeAvatar({ openDays: [], workoutDays: [TODAY], today: shift(TODAY, d) }).glow
+  );
+  for (let i = 1; i < glows.length; i++) {
+    assert.ok(glows[i] < glows[i - 1], `glow should fall from day ${order[i - 1]} to ${order[i]}`);
+  }
+});
+
+function shift(key: string, days: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + days, 12));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+// --- stages ---------------------------------------------------------------
+
+test('stage thresholds are strictly increasing and start at zero', () => {
+  assert.equal(STAGES[0].at, 0);
+  for (let i = 1; i < STAGES.length; i++) {
+    assert.ok(STAGES[i].at > STAGES[i - 1].at, `${STAGES[i].id} must sit above ${STAGES[i - 1].id}`);
+    assert.equal(STAGES[i].index, i, 'index must match array position');
+  }
+});
+
+test('stageFor picks the highest stage reached, not the next one', () => {
+  for (const s of STAGES) {
+    assert.equal(stageFor(s.at).id, s.id, `exactly ${s.at} should be ${s.id}`);
+    if (s.index > 0) {
+      assert.equal(stageFor(s.at - 1).index, s.index - 1, `one short of ${s.id} is the stage below`);
+    }
+  }
+  assert.equal(stageFor(99999).id, 'titan');
+});
+
+test('a realistic 4-workouts-a-week user reaches Cub inside two weeks', () => {
+  // Opens daily, trains Mon/Tue/Thu/Sat — 38 vitality a week.
+  const opens = daysUpTo(TODAY, 14);
+  const workouts = opens.filter((_, i) => i % 7 === 0 || i % 7 === 1 || i % 7 === 3 || i % 7 === 5);
+  const a = computeAvatar({ openDays: opens, workoutDays: workouts, today: TODAY });
+  assert.ok(a.stage.index >= 2, `expected Cub or better, got ${a.stage.name} at ${a.vitality}`);
+});
+
+test('progress runs 0..1 inside a stage and pins at 1 when maxed', () => {
+  const mid = computeAvatar({ openDays: daysUpTo(TODAY, 8), workoutDays: [], today: TODAY });
+  assert.ok(mid.progressToNext > 0 && mid.progressToNext < 1);
+  assert.equal(mid.nextStageAt, STAGES[mid.stage.index + 1].at);
+
+  const titan = daysUpTo(TODAY, 60);
+  const max = computeAvatar({ openDays: titan, workoutDays: titan, today: TODAY });
+  assert.equal(max.maxed, true);
+  assert.equal(max.nextStageAt, null);
+  assert.equal(max.progressToNext, 1);
+});
+
+// --- edge cases -----------------------------------------------------------
+
+test('a workout day in the future does not read as negative days', () => {
+  const a = computeAvatar({ openDays: [], workoutDays: ['2026-06-20'], today: TODAY });
+  assert.equal(a.daysSinceWorkout, 0);
+  assert.equal(a.mood, 'fired_up');
+});
+
+test('day differences survive a daylight-saving boundary', () => {
+  // US DST starts 2026-03-08. Seven calendar days must read as seven.
+  const a = computeAvatar({ openDays: [], workoutDays: ['2026-03-05'], today: '2026-03-12' });
+  assert.equal(a.daysSinceWorkout, 7);
+});
+
+test('dayKey formats a local date zero-padded', () => {
+  assert.equal(dayKey(new Date(2026, 0, 2)), '2026-01-02');
+  assert.equal(dayKey(new Date(2026, 11, 31)), '2026-12-31');
+});
+
+test('the gain preview matches what a workout actually adds', () => {
+  const before = { openDays: [TODAY], workoutDays: [] as string[], today: TODAY };
+  const gain = vitalityGainForWorkoutToday(before);
+  const after = computeAvatar({ ...before, workoutDays: [TODAY] });
+  assert.equal(after.vitality - computeAvatar(before).vitality, gain);
+});
+
+test('a second workout on the same day adds nothing', () => {
+  assert.equal(
+    vitalityGainForWorkoutToday({ openDays: [TODAY], workoutDays: [TODAY], today: TODAY }),
+    0
+  );
+});
+
+test('a workout on a day with no recorded visit also earns the open-day award', () => {
+  assert.equal(
+    vitalityGainForWorkoutToday({ openDays: [], workoutDays: [], today: TODAY }),
+    VITALITY_PER_OPEN_DAY + VITALITY_PER_WORKOUT_DAY
+  );
+});
