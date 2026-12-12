@@ -1,3 +1,4 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
 export type FitnessLevel = 'beginner' | 'some_experience' | 'experienced' | 'advanced';
 export type GoalCategory =
   | 'build_muscle'
@@ -185,7 +186,8 @@ export type RootStackParamList = {
   Auth: undefined;
   ResetPassword: undefined;
   Onboarding: undefined;
-  Main: undefined;
+  // Params let a deep link (the home screen widget's ryzr://today) pick a tab.
+  Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
 
 export type AuthStackParamList = {

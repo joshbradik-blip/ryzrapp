@@ -37,6 +37,11 @@
             "SKAdNetworkIdentifier": "n38lu8286q.skadnetwork"
           }
         ]
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.ryzr.app"
+        ]
       }
     },
     "android": {
@@ -160,6 +165,38 @@
         "expo-tracking-transparency",
         {
           "userTrackingPermission": "RYZR uses this to measure which ads bring people to the app. It never affects your experience."
+        }
+      ],
+      "@bacons/apple-targets",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "RyzrCompanion",
+              "label": "RYZR Companion",
+              "description": "Your companion grows when you train.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 10800000
+            },
+            {
+              "name": "RyzrCompanionWide",
+              "label": "RYZR Companion (wide)",
+              "description": "Your companion, its mood and progress to the next stage.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 10800000
+            }
+          ]
         }
       ]
     ],
