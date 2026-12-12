@@ -19,12 +19,13 @@
     "funnels": "node ./scripts/funnels.mjs",
     "postinstall": "patch-package",
     "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts",
-    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts"
+    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts ./src/lib/avatarWidget.test.ts"
   },
   "bin": {
     "ryzr": "./scripts/cli.mjs"
   },
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@expo/vector-icons": "^15.0.3",
     "@kingstinct/react-native-healthkit": "^14.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -58,6 +59,7 @@
     "nativewind": "^4.2.3",
     "react": "19.1.0",
     "react-native": "0.81.5",
+    "react-native-android-widget": "^0.26.1",
     "react-native-fast-tflite": "^1.6.1",
     "react-native-fbsdk-next": "^13.4.3",
     "react-native-gesture-handler": "~2.28.0",

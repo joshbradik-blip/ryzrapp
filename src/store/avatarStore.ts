@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,6 +11,9 @@ import {
   dayKey,
   vitalityGainForWorkoutToday,
 } from '../lib/avatar';
+import { avatarImageUrl } from '../lib/avatarMedia';
+import { buildWidgetSnapshot } from '../lib/avatarWidget';
+import { syncAvatarWidget } from '../lib/widgetSync';
 
 // The only thing this store actually owns is the set of days the app was
 // opened. Workout days are NOT duplicated here — they are derived from
@@ -123,4 +126,27 @@ export function pendingWorkoutGain(): number {
     openDays: useAvatarStore.getState().openDays,
     workoutDays: workoutDaysFromHistory(),
   });
+}
+
+/**
+ * Keeps the home screen widget in step with the creature. Mount once, inside
+ * the signed-in app. Waits for real history: before it loads, `sessions` is
+ * empty and a snapshot taken then would put a "never trained" egg on the
+ * home screen of someone who has a Titan.
+ */
+export function useAvatarWidgetSync(): void {
+  const avatar = useAvatar();
+  const loaded = useHistoryStore((s) => s.loaded);
+  const sessions = useHistoryStore((s) => s.sessions);
+  const hydrated = useAvatarStore.persist.hasHydrated();
+
+  const lastWorkoutDay = useMemo(() => {
+    const days = sessions.map((s) => dayKey(new Date(s.started_at))).sort();
+    return days.length ? days[days.length - 1] : null;
+  }, [sessions]);
+
+  useEffect(() => {
+    if (!loaded || !hydrated) return;
+    syncAvatarWidget(buildWidgetSnapshot(avatar, lastWorkoutDay, avatarImageUrl));
+  }, [avatar, lastWorkoutDay, loaded, hydrated]);
 }

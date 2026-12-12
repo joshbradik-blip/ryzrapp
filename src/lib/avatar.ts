@@ -198,7 +198,7 @@ export interface AvatarState {
   maxed: boolean;
 }
 
-function wholeDaysBetween(fromKey: string, toKey: string): number {
+export function wholeDaysBetween(fromKey: string, toKey: string): number {
   // Parsed as noon UTC so daylight-saving shifts can never round a difference
   // to the wrong whole day.
   const parse = (k: string) => {
@@ -213,6 +213,22 @@ export function stageFor(vitality: number): AvatarStage {
   for (const s of STAGES) if (vitality >= s.at) out = s;
   return out;
 }
+
+/** The line and brightness a mood is shown with. */
+export function moodCopy(mood: AvatarMood): { line: string; glow: number } {
+  return MOOD_COPY[mood];
+}
+
+/** Fewest whole days since the last workout at which each workout-driven
+ *  mood starts. Mirrors `moodFor` below; the widget snapshot ships this
+ *  ladder so the iOS widget can dim on its own without re-implementing it. */
+export const MOOD_LADDER: readonly { readonly fromDays: number; readonly mood: AvatarMood }[] = [
+  { fromDays: 0, mood: 'fired_up' },
+  { fromDays: 1, mood: 'happy' },
+  { fromDays: 2, mood: 'content' },
+  { fromDays: 4, mood: 'sleepy' },
+  { fromDays: 7, mood: 'cold' },
+];
 
 export function moodFor(daysSinceWorkout: number | null): AvatarMood {
   if (daysSinceWorkout === null) return 'new';

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { Linking } from 'react-native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import { MainTabParamList } from '../types';
+import { MainTabParamList, RootStackParamList } from '../types';
 import { TodayNavigator } from './TodayNavigator';
 import { ProgressScreen } from '../screens/progress/ProgressScreen';
 import { NutritionScreen } from '../screens/nutrition/NutritionScreen';
@@ -9,6 +11,8 @@ import { NutritionScreen } from '../screens/nutrition/NutritionScreen';
 import { StoreScreen } from '../screens/store/StoreScreen';
 import { ProfileNavigator } from './ProfileNavigator';
 import { Colors } from '../constants/theme';
+import { useAvatarWidgetSync } from '../store/avatarStore';
+import { WIDGET_TAP_URL } from '../lib/avatarWidget';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -31,7 +35,25 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
   );
 }
 
+/**
+ * The home screen widget opens `ryzr://today`. On a cold start the app lands
+ * on Today anyway (it is the first tab); this covers the warm case, where the
+ * app was left on another tab. It switches tab without resetting Today's own
+ * stack, so a workout in progress is not thrown away.
+ */
+function useWidgetTapOpensToday() {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (url.startsWith(WIDGET_TAP_URL)) navigation.navigate('Main', { screen: 'Today' });
+    });
+    return () => sub.remove();
+  }, [navigation]);
+}
+
 export function MainTabNavigator() {
+  useAvatarWidgetSync();
+  useWidgetTapOpensToday();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
