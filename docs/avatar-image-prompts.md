@@ -310,7 +310,25 @@ corner pixel is far from `#0E0E0E`.
 
 ## Uploading
 
-Fill the URLs into `scripts/avatar-media.json` — it already holds all 54 keys,
+The quickest route is straight from the normaliser's output folder: no
+manifest, no URLs. Name each file for its key, exactly as the normaliser
+writes it:
+
+```bash
+node scripts/upload-avatar-media.mjs --dir normalised --check
+```
+
+```bash
+node scripts/upload-avatar-media.mjs --dir normalised
+```
+
+`--dir` refuses any still that is not a 512 × 512 PNG with alpha, which catches
+a raw download that skipped the normaliser.
+
+Alternatively, fill the manifest:
+
+Fill the URLs (or local paths, relative to the repo root) into
+`scripts/avatar-media.json` — it already holds all 54 keys,
 with a `video` slot on the 36 that take a clip:
 
 ```json
