@@ -58,7 +58,7 @@ export function EnergyBalanceCard({ balance, goalCategory }: Props) {
   }
 
   return (
-    <View style={{ marginHorizontal: 24, marginTop: 16, backgroundColor: Colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: Colors.border }}>
+    <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: Colors.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: Colors.border }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
         <SectionLabel>Energy Balance</SectionLabel>
         <Ionicons name="swap-vertical" size={13} color={Colors.primary} />

@@ -14,7 +14,7 @@ import {
   TextWidget,
   type HexColor,
 } from 'react-native-android-widget';
-import { Colors } from '../constants/theme';
+import { Colors, CompanionTile } from '../constants/theme';
 import { WIDGET_TAP_URL, widgetViewFor, type WidgetSnapshot } from '../lib/avatarWidget';
 
 export const ANDROID_WIDGET_SMALL = 'RyzrCompanion';
@@ -22,6 +22,18 @@ export const ANDROID_WIDGET_WIDE = 'RyzrCompanionWide';
 
 const hex = (c: string) => c as HexColor;
 const TAP = { clickAction: 'OPEN_URI', clickActionData: { uri: WIDGET_TAP_URL } } as const;
+
+// The moonlit companion tile. RemoteViews only draw linear gradients, so the
+// overhead spotlight becomes top-light to bottom-dark between the tile's
+// outer stops. The widget shows stills only (never clips), so it need not
+// match the baked clip gradient exactly — only read as the same alcove.
+const TILE_BG = {
+  backgroundGradient: {
+    from: hex(CompanionTile.stops[0].color),
+    to: hex(CompanionTile.stops[CompanionTile.stops.length - 1].color),
+    orientation: 'TOP_BOTTOM',
+  },
+} as const;
 
 function Creature({ snapshot, size }: { snapshot: WidgetSnapshot; size: number }) {
   const view = widgetViewFor(snapshot);
@@ -33,7 +45,8 @@ function Creature({ snapshot, size }: { snapshot: WidgetSnapshot; size: number }
         style={{
           width: size,
           height: size,
-          backgroundColor: `rgba(10, 10, 10, ${view.dim})`,
+          // Colors.background, as in CompanionArt.
+          backgroundColor: `rgba(11, 15, 26, ${view.dim})`,
         }}
       />
     </OverlapWidget>
@@ -47,7 +60,7 @@ function Empty() {
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: hex(Colors.companionTile),
+        ...TILE_BG,
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
@@ -71,7 +84,7 @@ export function AvatarWidgetSmall({ snapshot }: { snapshot: WidgetSnapshot | nul
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: hex(Colors.companionTile),
+        ...TILE_BG,
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
@@ -94,7 +107,7 @@ export function AvatarWidgetWide({ snapshot }: { snapshot: WidgetSnapshot | null
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: hex(Colors.companionTile),
+        ...TILE_BG,
         borderRadius: 22,
         flexDirection: 'row',
         alignItems: 'center',
@@ -105,7 +118,7 @@ export function AvatarWidgetWide({ snapshot }: { snapshot: WidgetSnapshot | null
       <FlexWidget style={{ flex: 1, marginLeft: 12, flexDirection: 'column', justifyContent: 'center' }}>
         <TextWidget
           text={snapshot.characterName.toUpperCase()}
-          style={{ color: hex(Colors.primary), fontSize: 11, fontWeight: '700' }}
+          style={{ color: hex(Colors.textSecondary), fontSize: 11, fontWeight: '700', fontFamily: 'monospace' }}
         />
         <TextWidget
           text={snapshot.stageName}

@@ -21,7 +21,7 @@ export function InjuryRiskCard({ signals }: Props) {
 
   return (
     <View style={{
-      marginHorizontal: 24,
+      marginHorizontal: 16,
       marginTop: 16,
       backgroundColor: Colors.surface,
       borderRadius: 16,

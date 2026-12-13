@@ -25,10 +25,17 @@
 // Partial sets are expected: upload a character or a stage at a time. The app
 // resolves clip → still → procedural pet per key, so nothing breaks mid-upload
 // and no app release is needed.
+//
+// Clips go to companion/{clipFolder}/{key}.mp4, where clipFolder comes from
+// src/constants/companionTile.json — clips bake the tile in, so each tile
+// design gets its own folder and older app versions keep reading theirs.
+// A local clip whose corner is not the current tile is refused: run it
+// through scripts/rebake-avatar-clips.py first.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,6 +59,36 @@ for (const c of CHARACTERS)
   for (const s of STAGES)
     for (const e of EXPRESSIONS)
       EXPECTED.set(`${c}-${s}-${e}`, { video: ANIMATED.has(e) });
+
+const TILE = JSON.parse(
+  fs.readFileSync(new URL('../src/constants/companionTile.json', import.meta.url), 'utf8')
+);
+const CLIP_PREFIX = `companion/${TILE.clipFolder}`;
+
+// The colour the tile has at a clip's top-left pixel, from the same spec the
+// app and the rebake script draw.
+function tileCorner() {
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [cx, cy] = TILE.center;
+  const px = 0.5 / 512;
+  const d = Math.min(1, Math.hypot(px - cx, px - cy) / TILE.radius);
+  const stops = TILE.stops;
+  for (let i = 1; i < stops.length; i++) {
+    if (d <= stops[i][0]) {
+      const t = (d - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      const a = hex(stops[i - 1][1]), b = hex(stops[i][1]);
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+  }
+  return hex(stops[stops.length - 1][1]);
+}
+
+function clipCorner(file) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'crop=4:4:0:0,scale=1:1',
+    '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  if (r.error || r.status !== 0 || r.stdout.length < 3) return null;
+  return [...r.stdout.subarray(0, 3)];
+}
 
 const manifest = JSON.parse(
   fs.readFileSync(new URL('./avatar-media.json', import.meta.url), 'utf8')
@@ -139,6 +176,27 @@ for (const j of jobs) {
   if (!isPng || w !== 512 || h !== 512 || (colour !== 6 && colour !== 4))
     notNormalised.push(`${j.key}: ${isPng ? `${w}x${h}, ${colour === 6 || colour === 4 ? 'alpha' : 'no alpha'}` : 'not a PNG'} — run it through scripts/normalise-avatar-media.py`);
 }
+// Clips must already sit on the current tile.
+const expectCorner = tileCorner();
+let warnedNoFfmpeg = false;
+for (const j of jobs) {
+  if (j.kind !== 'video') continue;
+  if (isRemote(j.url)) {
+    console.log(`  note: ${j.key} clip is remote, so its tile is not checked — prefer a local file from rebake-avatar-clips.py`);
+    continue;
+  }
+  const p = localPath(j.url);
+  if (!fs.existsSync(p)) continue;
+  const got = clipCorner(p);
+  if (!got) {
+    if (!warnedNoFfmpeg) console.log('  note: ffmpeg not found, clip tiles not checked');
+    warnedNoFfmpeg = true;
+    continue;
+  }
+  const off = Math.max(...got.map((v, k) => Math.abs(v - expectCorner[k])));
+  if (off > 14)
+    notNormalised.push(`${j.key}: clip corner is rgb(${got.join(',')}), the '${TILE.clipFolder}' tile is rgb(${expectCorner.map(Math.round).join(',')}) — run it through scripts/rebake-avatar-clips.py`);
+}
 if (notNormalised.length) {
   console.error(`\nNot ready to upload:\n  ${notNormalised.join('\n  ')}`);
   process.exit(1);
@@ -167,7 +225,7 @@ for (const { key, kind, url } of jobs) {
       body = fs.readFileSync(localPath(url));
     }
     const up = await fetch(
-      `${SUPABASE_URL}/storage/v1/object/exercise-media/companion/${key}.${ext}`,
+      `${SUPABASE_URL}/storage/v1/object/exercise-media/${kind === 'image' ? 'companion' : CLIP_PREFIX}/${key}.${ext}`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${KEY}`, apikey: KEY, 'Content-Type': contentType, 'x-upsert': 'true' },
@@ -175,7 +233,7 @@ for (const { key, kind, url } of jobs) {
       }
     );
     if (up.ok) ok++;
-    console.log(`  ${up.ok ? 'OK ' : 'ERR'} companion/${key}.${ext}${up.ok ? '' : ' — ' + (await up.text())}`);
+    console.log(`  ${up.ok ? 'OK ' : 'ERR'} ${kind === 'image' ? 'companion' : CLIP_PREFIX}/${key}.${ext}${up.ok ? '' : ' — ' + (await up.text())}`);
   } catch (e) {
     console.error(`  ERROR ${key}.${ext}: ${e.message}`);
   }

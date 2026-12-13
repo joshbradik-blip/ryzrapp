@@ -140,21 +140,50 @@ framing do not have to be fought for in the prompt. Upload with
 
 ### The tile, and why stills and clips disagree about transparency
 
-Everything renders inside a fixed alcove painted `Colors.companionTile`
-(`#0E0E0E`). That colour exists for exactly one reason:
+Everything renders inside a fixed square alcove: the **moonlit tile**, a cool
+radial spotlight from above (slate `#5B6C8E` → `#2E3850` → `#161B28`), drawn
+by `CompanionTileBackground`. The creature is charcoal; on the original flat
+`#0E0E0E` tile it disappeared, so the tile is lit and blue to put light and a
+complementary colour behind it.
+
+The gradient is specified once, in `src/constants/companionTile.json`, and
+read by the app (`CompanionTile` in `theme.ts`), by
+`scripts/rebake-avatar-clips.py` and by the uploader. The two widgets copy
+it by hand (Swift and RemoteViews cannot read JSON).
 
 - **Stills must be transparent.** They are drawn over the tile and the dim
   overlay sits on top of them.
-- **Clips must be opaque, with `#0E0E0E` baked in.** Cross-platform alpha
+- **Clips must be opaque, with the tile baked in.** Cross-platform alpha
   video is not reliable — iOS wants HEVC-with-alpha, Android VP9-in-WebM — so
   clips do not attempt it. An opaque clip whose background matches the tile
-  disappears into it.
+  disappears into it, which is also why the tile is always square: a clip is
+  square, and a gradient stretched to another shape would not match it.
 
-The alcove is what lets those two live together: the clip, the transparent
-still and the procedural pet all sit on one colour, so swapping between them
-mid-session (Reduce Motion toggled, the tab blurred) is invisible. Change
-`companionTile` and all 36 clips need regenerating — it is a published
-contract with the art, not a theme token to taste.
+Clips are **generated on flat `#0E0E0E`** (what video models do reliably)
+and then re-baked onto the tile:
+
+```bash
+python3 scripts/rebake-avatar-clips.py --download -o rebaked
+node scripts/upload-avatar-media.mjs --dir rebaked --check
+node scripts/upload-avatar-media.mjs --dir rebaked
+```
+
+The rebake flood-fills the old background in from the edges, clears enclosed
+gaps (between legs, inside a curled tail) at a much stricter tolerance so the
+creature's own dark crevices survive, and un-mixes the anti-aliased outline.
+About 18s a clip.
+
+Re-baked clips live in their own folder, `companion/{clipFolder}/` (now
+`moonlit`), while stills stay at `companion/`. App versions from before the
+moonlit tile keep reading the black-tile clips at the top level, so an update
+to the art never paints a slate square into an old app's black tile. Change
+the gradient and you bump `clipFolder`, re-run the rebake and upload; the
+uploader refuses a local clip whose corner is not the current tile.
+
+The alcove is what lets clip, still and procedural pet live together: all
+three sit on the same tile, so swapping between them mid-session (Reduce
+Motion toggled, the tab blurred) is invisible. It is a published contract
+with the art, not a theme token to taste.
 
 Two more things `CompanionArt` is careful about:
 

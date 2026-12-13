@@ -62,9 +62,11 @@ STAGE_FILL = {
     "titan": 0.95,
 }
 
-# Colors.companionTile in src/constants/theme.ts. Clips bake this as their
-# background so they vanish into the tile; change it in one place and the
-# other must follow.
+# The flat background clips are generated and normalised on. It is no longer
+# the tile the app draws (that is the moonlit gradient in
+# src/constants/companionTile.json): a flat colour is what video models do
+# reliably, and scripts/rebake-avatar-clips.py swaps it for the real tile
+# afterwards. Keep the two scripts agreeing on it (rebake's --old-bg).
 TILE = (0x0E, 0x0E, 0x0E)
 
 STILL_EXT = {".png", ".webp", ".jpg", ".jpeg"}

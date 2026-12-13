@@ -6,6 +6,15 @@ The companion on the iOS and Android home screen, in two sizes:
 - **Medium / wide (4x2):** the creature plus character name, stage name, mood
   line and a progress bar to the next stage.
 
+Both sit on the moonlit companion tile (`src/constants/companionTile.json`).
+iOS draws it as a real radial gradient centred on the creature; Android's
+RemoteViews only do linear gradients, so there it is top-light to
+bottom-dark between the same outer stops. Widgets show stills only, never
+clips, so neither has to match the clips' baked gradient exactly. The
+colours are copied by hand into `targets/avatar-widget/expo-target.config.js`
+and `src/widgets/AvatarWidget.tsx` (via `CompanionTile`); a tile change is a
+native change and needs a new build.
+
 Free for everyone, like the companion itself. Tapping either one opens
 `ryzr://today` (the Today tab).
 

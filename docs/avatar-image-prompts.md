@@ -57,12 +57,13 @@ not merely different.
 
 Clips are the one place the rules invert, so read this twice.
 
-1. **Opaque, with `#0E0E0E` as the background colour.** Cross-platform alpha
-   video is not reliable — iOS wants HEVC-with-alpha, Android wants VP9 in
-   WebM — so clips do not attempt it. `Colors.companionTile` is `#0E0E0E`
-   exactly for this: the tile is painted that colour, so an opaque clip whose
-   background matches disappears into the alcove. Any other background shows
-   as a visible patch.
+1. **Opaque, generated on flat `#0E0E0E`.** Cross-platform alpha video is
+   not reliable — iOS wants HEVC-with-alpha, Android wants VP9 in WebM — so
+   clips do not attempt it. The app's tile is a moonlit gradient, not
+   `#0E0E0E`, but do not prompt for the gradient: generate on flat
+   `#0E0E0E`, which models do reliably, and `scripts/rebake-avatar-clips.py`
+   bakes the real tile in afterwards (see `docs/avatar.md`). A noisy or
+   off-colour background is what breaks the rebake.
 2. **H.264 MP4, square, 512 × 512, no audio.** Muted and looping in the app.
 3. **Seamless loop, 2–4 seconds.** First and last frame identical. A visible
    cut is a flicker every few seconds on the user's home tab.
@@ -308,6 +309,16 @@ script does not track a creature frame by frame — so clips do still want
 square-ish framing and the right background. `--check` warns when a clip's
 corner pixel is far from `#0E0E0E`.
 
+Then re-bake the normalised clips onto the moonlit tile before uploading:
+
+```bash
+python3 scripts/rebake-avatar-clips.py normalised -o rebaked
+```
+
+The uploader sends clips to `companion/moonlit/` and refuses a clip whose
+corner is not the moonlit tile, so a clip that skipped this step cannot go
+live.
+
 ## Uploading
 
 The quickest route is straight from the normaliser's output folder: no
@@ -369,7 +380,9 @@ Per file:
 
 - [ ] Still: transparent background. Open it over white — no grey box, no
       fringe, no shadow remnant.
-- [ ] Clip: background is flat `#0E0E0E`, edge to edge. Sample a corner pixel.
+- [ ] Clip as generated: background is flat `#0E0E0E`, edge to edge. After
+      the rebake: no dark halo or pale speckles on the creature (check a
+      titan — its crevices are the closest to the old background).
 - [ ] Square, 512 × 512.
 - [ ] `rest` has **closed** eyes.
 - [ ] Clip loops seamlessly — watch it cycle three times without spotting the
@@ -388,6 +401,6 @@ In the app:
       horns are mush at that size, the silhouette is too busy.
 - [ ] On the Profile hero at 132px, no soft edges or upscaling artefacts.
 - [ ] A `cold` creature (glow 0.28) is clearly dimmed but still legible — the
-      overlay is 55% of `#0A0A0A` at the extreme.
+      overlay is 55% of `Colors.background` (`#0B0F1A`) at the extreme.
 - [ ] Switch characters in the picker: all three read as peers at the same
       stage, with no "best" one.

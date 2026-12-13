@@ -17,7 +17,8 @@ import {
   VITALITY_PER_WORKOUT_DAY,
   dayKey,
 } from './avatar';
-import { avatarAssetKey, avatarMediaAssets } from './avatarMedia';
+import { avatarAssetKey, avatarMediaAssets, avatarImageUrl, avatarVideoUrl } from './avatarMedia';
+import companionTile from '../constants/companionTile.json';
 
 // Helper: n consecutive day keys ending on `end` (inclusive).
 function daysUpTo(end: string, n: number): string[] {
@@ -345,4 +346,21 @@ test('the upload script\'s lists have not drifted from the model', () => {
   assert.deepEqual(arrayNamed('EXPRESSIONS').filter((e) => isAnimated(e as never)).sort(),
     [...ANIMATED_EXPRESSIONS].sort());
   assert.deepEqual(arrayNamed('ANIMATED').sort(), [...ANIMATED_EXPRESSIONS].sort());
+});
+
+test('clips are read from the tile\'s own folder, stills from the shared one', () => {
+  // Clips bake the tile in. An app on the moonlit tile must never fetch a
+  // black-tile clip, and old apps must keep theirs — hence the folder.
+  const video = avatarVideoUrl('flow', 'cub', 'calm')!;
+  assert.match(video, new RegExp(`/companion/${companionTile.clipFolder}/flow-cub-calm\\.mp4$`));
+  assert.match(avatarImageUrl('flow', 'cub', 'calm'), /\/companion\/flow-cub-calm\.png$/);
+  assert.equal(avatarVideoUrl('flow', 'cub', 'rest'), null);
+});
+
+test('the tile gradient reaches the farthest corner, so no clip corner is clamped', () => {
+  const [cx, cy] = companionTile.center;
+  const farthest = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.hypot(x - cx, y - cy)));
+  assert.ok(Math.abs(companionTile.radius - farthest) < 0.002, `radius ${companionTile.radius} vs ${farthest}`);
+  assert.equal(companionTile.stops[0][0], 0);
+  assert.equal(companionTile.stops[companionTile.stops.length - 1][0], 1);
 });

@@ -1,5 +1,6 @@
 import { isAnimated } from './avatar';
 import type { AvatarCharacterId, AvatarExpression, AvatarStage } from './avatar';
+import companionTile from '../constants/companionTile.json';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 
@@ -7,10 +8,15 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 // `exercise-media` bucket under a `companion/` prefix, keyed by character,
 // stage and expression:
 //
-//   exercise-media/companion/{character}-{stage}-{expression}.png   still
-//   exercise-media/companion/{character}-{stage}-{expression}.mp4   loop
+//   exercise-media/companion/{character}-{stage}-{expression}.png            still
+//   exercise-media/companion/{clipFolder}/{character}-{stage}-{expression}.mp4  loop
 //
-// e.g. companion/brawler-cub-fired.mp4, companion/flow-titan-rest.png
+// Clips bake the tile they sit on (see companionTile.json), so each tile
+// design keeps its clips in its own folder. App versions on an older tile keep
+// reading the old files at the top level and never get a clip painted for a
+// tile they do not draw. Stills are transparent and shared by every version.
+//
+// e.g. companion/moonlit/brawler-cub-fired.mp4, companion/flow-titan-rest.png
 //
 // Three characters x six stages x three expressions = 54 stills, plus a clip
 // for each of the two animated expressions = 36 clips. Clips are opaque and
@@ -47,7 +53,7 @@ export function avatarVideoUrl(
   expression: AvatarExpression
 ): string | null {
   if (!isAnimated(expression)) return null;
-  return `${SUPABASE_URL}/storage/v1/object/public/exercise-media/companion/${avatarAssetKey(character, stageId, expression)}.mp4`;
+  return `${SUPABASE_URL}/storage/v1/object/public/exercise-media/companion/${companionTile.clipFolder}/${avatarAssetKey(character, stageId, expression)}.mp4`;
 }
 
 export interface AvatarMediaAsset {

@@ -2,7 +2,7 @@
 // app sources, which use extensionless relative imports (the TS/Metro
 // convention) that plain ESM resolution does not understand.
 import { registerHooks } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 registerHooks({
@@ -17,5 +17,14 @@ registerHooks({
       }
     }
     return nextResolve(specifier, context);
+  },
+  // App sources import JSON the Metro way, with no import attribute. Plain
+  // node refuses that, so serve a .json file as a module exporting it.
+  load(url, context, nextLoad) {
+    if (url.startsWith('file:') && url.endsWith('.json')) {
+      const json = readFileSync(fileURLToPath(url), 'utf8');
+      return { format: 'module', source: `export default ${json};`, shortCircuit: true };
+    }
+    return nextLoad(url, context);
   },
 });

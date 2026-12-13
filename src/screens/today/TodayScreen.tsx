@@ -19,16 +19,15 @@ import { useHistoryStore } from '../../store/historyStore';
 import { useAuthStore } from '../../store/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton } from '../../components/ui/GradientButton';
-import { StatTile } from '../../components/ui/StatTile';
-import { Colors } from '../../constants/theme';
+import { BorderRadius, Colors, Fonts } from '../../constants/theme';
 import { useFunnelStep } from '../../lib/funnel';
 import { CoachChatSheet } from './CoachChatSheet';
 import { useOpenMembership } from '../../lib/openMembership';
 import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
-import { ReadinessCard } from '../../components/today/ReadinessCard';
+import { TodayBento } from '../../components/today/TodayBento';
+import { WeekStrip } from '../../components/today/WeekStrip';
 import { InjuryRiskCard } from '../../components/today/InjuryRiskCard';
 import { ProgramSections } from '../../components/today/ProgramSections';
-import { AvatarCard } from '../../components/avatar/AvatarCard';
 import { useAvatar } from '../../store/avatarStore';
 import { EnergyBalanceCard } from '../../components/nutrition/EnergyBalanceCard';
 import { useWearablesStore } from '../../store/wearablesStore';
@@ -199,8 +198,15 @@ export function TodayScreen() {
     }
   }, [loaded, sessions, currentStreak]);
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+  // The timing-screen date line: "SAT 13.12 · WK01 D03".
+  const dateLine = [
+    `${now.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase()} ${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}`,
+    todayWorkout ? `WK${String(todayWorkout.week_number).padStart(2, '0')} D${String(todayWorkout.day_number).padStart(2, '0')}` : null,
+  ].filter(Boolean).join(' · ');
+  const sessionStarts = useMemo(() => sessions.map((s) => s.started_at), [sessions]);
 
   const streak = currentStreak;
   const weekPlanned = workouts.length;
@@ -217,18 +223,37 @@ export function TodayScreen() {
     <SafeAreaView style={{ flex: 1 }}>
       <StatusBar barStyle="light-content" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 96 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={{ padding: 24, paddingBottom: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
-            <Text style={{ color: Colors.textSecondary, fontSize: 14, fontWeight: '600' }}>{greeting}</Text>
-            <Text style={{ color: Colors.text, fontSize: 26, fontWeight: '900', marginTop: 2 }}>
-              {profile?.name ?? 'Athlete'} 👋
+        <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 12, letterSpacing: 1 }}>{dateLine}</Text>
+            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 28, marginTop: 4 }} numberOfLines={1}>
+              {greeting}, {profile?.name ?? 'Athlete'}
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Streak — ember only while it is alive. */}
+            <View
+              style={{
+                height: 44,
+                paddingHorizontal: 12,
+                borderRadius: 14,
+                backgroundColor: Colors.surface,
+                borderWidth: 1,
+                borderColor: streak > 0 ? Colors.primary : Colors.border,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+              accessible
+              accessibilityLabel={`${streak} day streak`}
+            >
+              <Ionicons name="flame" size={16} color={streak > 0 ? Colors.primary : Colors.muted} />
+              <Text style={{ color: streak > 0 ? Colors.text : Colors.textSecondary, fontFamily: Fonts.black, fontSize: 16 }}>{streak}</Text>
+            </View>
             {/* Exercise Library — look up any movement without a workout running. */}
             <TouchableOpacity
               onPress={() => navigation.navigate('ExerciseLibrary')}
@@ -236,9 +261,9 @@ export function TodayScreen() {
               accessibilityLabel="Exercise library"
               hitSlop={8}
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
+                width: 44,
+                height: 44,
+                borderRadius: 14,
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
                 borderColor: Colors.border,
@@ -248,29 +273,13 @@ export function TodayScreen() {
             >
               <Ionicons name="search" size={20} color={Colors.text} />
             </TouchableOpacity>
-            {/* Streak badge */}
-            <View style={{
-              backgroundColor: '#FF6B2222',
-              borderRadius: 20,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              borderWidth: 1,
-              borderColor: '#FF6B22',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-            }}>
-              <Ionicons name="flame" size={20} color="#FF6B22" />
-              <View>
-                <Text style={{ color: '#FF6B22', fontSize: 18, fontWeight: '900' }}>{streak}</Text>
-                <Text style={{ color: '#FF6B22', fontSize: 10, fontWeight: '600' }}>STREAK</Text>
-              </View>
-            </View>
           </View>
         </View>
 
-        {/* Recovery readiness (shows once wearable data has synced) */}
-        {readiness && <ReadinessCard readiness={readiness} isPremium={isPremium} />}
+        {/* The companion, beside recovery readiness when a wearable has
+            synced. First on the page: it is the reason to come back, and the
+            session card sits right under it. */}
+        <TodayBento avatar={avatar} readiness={readiness} isPremium={isPremium} />
 
         {/* Predictive injury risk (shows only when a joint has an elevated signal) */}
         <InjuryRiskCard signals={riskSignals} />
@@ -279,91 +288,110 @@ export function TodayScreen() {
             today, or as soon as the wearable reports active calories) */}
         {energyBalance && <EnergyBalanceCard balance={energyBalance} goalCategory={goals[0]?.category} />}
 
-        {/* Today's workout hero card */}
+        {/* Today's session — the one ember block on the page. */}
         {todayWorkout ? (
-          <View style={{ marginHorizontal: 24, marginTop: 16 }}>
-            <View style={{
-              backgroundColor: Colors.surface,
-              borderRadius: 20,
-              borderWidth: 1,
-              borderColor: Colors.border,
-              overflow: 'hidden',
-            }}>
-              {/* Ember accent bar */}
-              <View style={{ height: 4, backgroundColor: Colors.primary }} />
-
-              <View style={{ padding: 20 }}>
-                <Text style={{ color: Colors.muted, fontSize: 12, fontWeight: '600', letterSpacing: 1 }}>TODAY'S WORKOUT</Text>
-                <Text style={{ color: Colors.text, fontSize: 22, fontWeight: '900', marginTop: 4 }}>{todayWorkout.name}</Text>
-                <Text style={{ color: Colors.textSecondary, fontSize: 14, marginTop: 4, marginBottom: 16 }}>
-                  {todayWorkout.focus} · {todayWorkout.estimated_duration_min} min · {todayWorkout.exercises.length} exercises
-                </Text>
-
-                {/* Exercise previews */}
-                <View style={{ gap: 6, marginBottom: 20 }}>
-                  {todayWorkout.exercises.slice(0, 3).map((we, i) => (
-                    <TouchableOpacity
-                      key={we.id}
-                      onPress={() => navigation.navigate('ExerciseDetail', {
-                        exerciseId: we.exercise.id,
-                        workoutId: todayWorkout.id,
-                        workoutExerciseId: we.id,
-                      })}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-                    >
-                      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: Colors.primary + '22', alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: '700' }}>{i + 1}</Text>
-                      </View>
-                      <Text style={{ color: Colors.textSecondary, fontSize: 14, flex: 1 }}>
-                        {we.exercise.name} — {we.target_sets}×{we.target_reps}
-                      </Text>
-                      <Ionicons name="chevron-forward" size={14} color={Colors.muted} />
-                    </TouchableOpacity>
-                  ))}
-                  {todayWorkout.exercises.length > 3 && (
-                    <Text style={{ color: Colors.muted, fontSize: 13, marginLeft: 32 }}>
-                      +{todayWorkout.exercises.length - 3} more
-                    </Text>
-                  )}
-                </View>
-
-                <GradientButton
-                  title="Start Workout"
-                  icon="flash"
-                  onPress={() => navigation.navigate('WorkoutSession', { workoutId: todayWorkout.id })}
-                />
-              </View>
+          <View style={{
+            marginHorizontal: 16,
+            marginTop: 16,
+            backgroundColor: Colors.primary,
+            borderRadius: BorderRadius.xl,
+            padding: 18,
+          }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1 }}>
+                {`TODAY · ${todayWorkout.estimated_duration_min} MIN`}
+              </Text>
+              <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1 }}>
+                {`${todayWorkout.exercises.length} MOVES`}
+              </Text>
             </View>
+            <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.black, fontSize: 28, lineHeight: 30, marginTop: 10 }}>
+              {todayWorkout.name}
+            </Text>
+            <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.medium, fontSize: 13, marginTop: 4, opacity: 0.8 }}>
+              {todayWorkout.focus}
+            </Text>
+
+            {/* Exercise previews */}
+            <View style={{ marginTop: 12, marginBottom: 14 }}>
+              {todayWorkout.exercises.slice(0, 3).map((we) => (
+                <TouchableOpacity
+                  key={we.id}
+                  onPress={() => navigation.navigate('ExerciseDetail', {
+                    exerciseId: we.exercise.id,
+                    workoutId: todayWorkout.id,
+                    workoutExerciseId: we.id,
+                  })}
+                  accessibilityRole="button"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    minHeight: 44,
+                    borderTopWidth: 1,
+                    borderTopColor: Colors.onPrimary + '40',
+                  }}
+                >
+                  <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.medium, fontSize: 15, flex: 1 }} numberOfLines={1}>
+                    {we.exercise.name}
+                  </Text>
+                  <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.monoBold, fontSize: 13 }}>
+                    {`${we.target_sets}×${we.target_reps}`}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              {todayWorkout.exercises.length > 3 && (
+                <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.mono, fontSize: 12, opacity: 0.8, paddingTop: 6, borderTopWidth: 1, borderTopColor: Colors.onPrimary + '40' }}>
+                  {`+${todayWorkout.exercises.length - 3} MORE`}
+                </Text>
+              )}
+            </View>
+
+            <TouchableOpacity
+              onPress={() => navigation.navigate('WorkoutSession', { workoutId: todayWorkout.id })}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              style={{
+                height: 54,
+                borderRadius: 16,
+                backgroundColor: Colors.background,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+              }}
+            >
+              <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 18 }}>Start session</Text>
+              <Ionicons name="arrow-forward" size={18} color={Colors.flame} />
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={{
-            margin: 24,
+            marginHorizontal: 16,
+            marginTop: 16,
             backgroundColor: Colors.surface,
-            borderRadius: 20,
+            borderRadius: BorderRadius.xl,
             padding: 24,
             borderWidth: 1,
             borderColor: Colors.border,
             alignItems: 'center',
           }}>
-            <Ionicons name="leaf-outline" size={40} color={Colors.primary} style={{ marginBottom: 12 }} />
-            <Text style={{ color: Colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>Rest day</Text>
-            <Text style={{ color: Colors.textSecondary, fontSize: 14, textAlign: 'center', marginTop: 6 }}>
+            <Ionicons name="moon-outline" size={36} color={Colors.ice} style={{ marginBottom: 10 }} />
+            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 20, textAlign: 'center' }}>Rest day</Text>
+            <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 14, textAlign: 'center', marginTop: 6 }}>
               Take it easy — recovery is when you grow.
             </Text>
           </View>
         )}
 
-        {/* The companion. Sits under the workout CTA rather than above it:
-            it is the reason to come back, but starting a session is still the
-            reason to be here. */}
-        <AvatarCard avatar={avatar} style={{ marginTop: 20 }} />
-
-        {/* Quick stats */}
-        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 24, marginTop: 20 }}>
-          <StatTile label="This week" value={`${thisWeekSessions}/${weekPlanned}`} sub="workouts" icon="checkmark-circle" />
-          <StatTile label="Longest streak" value={String(longestStreak)} sub="days" icon="flame" />
-          <StatTile label="Total sessions" value={String(totalSessions)} sub="all time" icon="stats-chart" />
-        </View>
+        {/* This week */}
+        <WeekStrip
+          sessionStarts={sessionStarts}
+          thisWeek={thisWeekSessions}
+          planned={weekPlanned}
+          longestStreak={longestStreak}
+          totalSessions={totalSessions}
+        />
 
         {/* Focused programs (Flexibility, Balance, Strength, ...) from
             Supabase. Renders nothing when none are active. */}
@@ -375,10 +403,10 @@ export function TodayScreen() {
           disabled={regenerating}
           activeOpacity={0.8}
           style={{
-            marginHorizontal: 24,
+            marginHorizontal: 16,
             marginTop: 12,
             backgroundColor: Colors.surface,
-            borderRadius: 14,
+            borderRadius: BorderRadius.lg,
             paddingVertical: 14,
             paddingHorizontal: 18,
             flexDirection: 'row',
@@ -389,7 +417,7 @@ export function TodayScreen() {
           }}
         >
           <Ionicons name="refresh-outline" size={20} color={regenerating ? Colors.muted : Colors.primary} />
-          <Text style={{ color: regenerating ? Colors.muted : Colors.text, fontWeight: '700', fontSize: 14, flex: 1 }}>
+          <Text style={{ color: regenerating ? Colors.muted : Colors.text, fontFamily: Fonts.bold, fontSize: 14, flex: 1 }}>
             {regenerating ? 'Generating new plan…' : 'Regenerate today\'s workout'}
           </Text>
           {!regenerating && <Ionicons name="chevron-forward" size={16} color={Colors.muted} />}
@@ -399,10 +427,10 @@ export function TodayScreen() {
         {!isPremium && (
           <TouchableOpacity
             style={{
-              margin: 24,
+              margin: 16,
               marginTop: 20,
               backgroundColor: Colors.primary + '11',
-              borderRadius: 16,
+              borderRadius: BorderRadius.xl,
               padding: 18,
               borderWidth: 1,
               borderColor: Colors.primary + '44',
@@ -414,10 +442,10 @@ export function TodayScreen() {
           >
             <Ionicons name="scan-outline" size={28} color={Colors.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: Colors.primary, fontWeight: '800', fontSize: 14 }}>
+              <Text style={{ color: Colors.primary, fontFamily: Fonts.black, fontSize: 15 }}>
                 {formCoachEnabled ? 'Unlock AI Form Coach' : 'Unlock RYZR Premium'}
               </Text>
-              <Text style={{ color: Colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+              <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 12, marginTop: 2 }}>
                 {formCoachEnabled
                   ? 'Real-time camera analysis — upgrade to Premium'
                   : 'AI plans, coach chat and advanced charts'}
@@ -429,12 +457,12 @@ export function TodayScreen() {
 
         {/* Upcoming workouts */}
         {upcoming.length > 0 && (
-          <View style={{ paddingHorizontal: 24, marginTop: 20 }}>
+          <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text style={{ color: Colors.text, fontSize: 18, fontWeight: '800' }}>Coming up</Text>
-              <Text style={{ color: Colors.muted, fontSize: 11, fontWeight: '600', letterSpacing: 0.5 }}>TAP TO SWITCH</Text>
+              <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 20 }}>Coming up</Text>
+              <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 0.5 }}>TAP TO SWITCH</Text>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, paddingHorizontal: 24 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, paddingHorizontal: 16 }}>
               {upcoming.map((w) => (
                 <TouchableOpacity
                   key={w.id}
@@ -443,16 +471,18 @@ export function TodayScreen() {
                   style={{
                     width: 160,
                     backgroundColor: Colors.surface,
-                    borderRadius: 14,
+                    borderRadius: BorderRadius.lg + 2,
                     padding: 14,
                     marginRight: 10,
                     borderWidth: 1,
                     borderColor: Colors.border,
                   }}
                 >
-                  <Text style={{ color: Colors.muted, fontSize: 11, fontWeight: '600' }}>WEEK {w.week_number} · DAY {w.day_number}</Text>
-                  <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '700', marginTop: 4 }} numberOfLines={2}>{w.name}</Text>
-                  <Text style={{ color: Colors.textSecondary, fontSize: 12, marginTop: 4 }}>{w.estimated_duration_min} min</Text>
+                  <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 11 }}>
+                    {`WK${String(w.week_number).padStart(2, '0')} D${String(w.day_number).padStart(2, '0')}`}
+                  </Text>
+                  <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 15, marginTop: 6 }} numberOfLines={2}>{w.name}</Text>
+                  <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 12, marginTop: 6 }}>{`${w.estimated_duration_min} MIN`}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -467,9 +497,9 @@ export function TodayScreen() {
       onPress={() => isPremium ? setChatOpen(true) : openPremium('AI Coach Chat')}
       activeOpacity={0.85}
     >
-      {!isPremium && <Ionicons name="lock-closed" size={14} color="#000" />}
-      <Ionicons name="chatbubble-ellipses" size={20} color="#000" />
-      <Text style={styles.coachFabLabel}>Ask Coach</Text>
+      {!isPremium && <Ionicons name="lock-closed" size={14} color={Colors.iceSoft} />}
+      <Ionicons name="chatbubble-ellipses-outline" size={20} color={Colors.iceSoft} />
+      <Text style={styles.coachFabLabel}>Coach</Text>
       {pendingCoachMessages.length > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{pendingCoachMessages.length}</Text>
@@ -487,23 +517,27 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 28,
     right: 24,
-    height: 48,
-    paddingHorizontal: 20,
-    borderRadius: 24,
-    backgroundColor: Colors.primary,
+    height: 50,
+    paddingHorizontal: 18,
+    borderRadius: 25,
+    // Ice, not ember: the coach is information, and the only ember block
+    // on Today should be the session to start.
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.ice,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: Colors.primary,
+    shadowColor: Colors.background,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
+    shadowOpacity: 0.6,
+    shadowRadius: 10,
     elevation: 8,
   },
   coachFabLabel: {
-    color: '#000',
-    fontWeight: '800',
+    color: Colors.iceSoft,
+    fontFamily: Fonts.bold,
     fontSize: 15,
   },
   badge: {
@@ -513,7 +547,7 @@ const styles = StyleSheet.create({
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FF3B30',
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -521,8 +555,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.background,
   },
   badgeText: {
-    color: '#fff',
+    color: Colors.onPrimary,
     fontSize: 11,
-    fontWeight: '900',
+    fontFamily: Fonts.black,
   },
 });
