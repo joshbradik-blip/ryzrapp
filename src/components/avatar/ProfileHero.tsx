@@ -93,7 +93,7 @@ export function ProfileHero({ avatar, name, isPremium, onSwitch }: Props) {
               : `${avatar.vitality} VITALITY · ${toNext} TO ${avatar.nextStageName.toUpperCase()}`}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-            <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+            <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 15, flexShrink: 1 }} numberOfLines={2}>
               {name}
             </Text>
             {isPremium && (

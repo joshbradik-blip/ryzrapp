@@ -21,7 +21,7 @@ import { ProfileHero } from '../../components/avatar/ProfileHero';
 import { CompanionPicker } from '../../components/avatar/CompanionPicker';
 import { useAvatar } from '../../store/avatarStore';
 import { useAuthStore } from '../../store/authStore';
-import { useProfileStore } from '../../store/profileStore';
+import { cleanName, useProfileStore } from '../../store/profileStore';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useHistoryStore } from '../../store/historyStore';
@@ -29,6 +29,7 @@ import { useWearablesStore } from '../../store/wearablesStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useReviewStore } from '../../store/reviewStore';
 import { openStoreListing, emailFeedback } from '../../lib/review';
+import { askNotificationPermission } from '../../lib/notifications';
 import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
 import { PromoCodeRow } from '../../components/ui/PromoCodeRow';
 import { VoicePickerSheet } from '../../components/settings/VoicePickerSheet';
@@ -80,19 +81,22 @@ function SettingRow({
     <TouchableOpacity
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 14,
+        paddingVertical: 16,
         paddingHorizontal: 16,
+        minHeight: 56,
         gap: 14,
         borderBottomWidth: 1,
         borderBottomColor: Colors.border,
       }}
     >
-      <Ionicons name={icon} size={20} color={Colors.textSecondary} style={{ width: 24 }} />
-      <Text style={{ color: Colors.text, fontSize: 15, flex: 1, fontFamily: Fonts.medium }}>{label}</Text>
-      {value && <Text style={{ color: Colors.textSecondary, fontSize: 12, fontFamily: Fonts.mono }}>{value.toUpperCase()}</Text>}
+      <Ionicons name={icon} size={22} color={Colors.textSecondary} style={{ width: 26 }} />
+      <Text style={{ color: Colors.text, fontSize: 17, flex: 1, fontFamily: Fonts.medium }}>{label}</Text>
+      {value && <Text style={{ color: Colors.textSecondary, fontSize: 13, fontFamily: Fonts.mono, flexShrink: 1, textAlign: 'right' }}>{value.toUpperCase()}</Text>}
       {rightElement}
       {onPress && <Ionicons name="chevron-forward" size={16} color={Colors.muted} />}
     </TouchableOpacity>
@@ -116,6 +120,10 @@ export function ProfileScreen() {
   const { totalSessions, currentStreak, bestWeights, fetchHistory } = useHistoryStore();
   const avatar = useAvatar();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const buddyReminders = useSettingsStore((s) => s.buddyReminders);
+  const setBuddyReminders = useSettingsStore((s) => s.setBuddyReminders);
   const connectedWearables = useWearablesStore((s) => s.connected);
 
   const promptPremium = usePremiumPrompt();
@@ -345,10 +353,70 @@ export function ProfileScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
       <CompanionPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} avatar={avatar} />
+      <Modal visible={nameOpen} transparent animationType="fade" onRequestClose={() => setNameOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: '#000000CC', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: Colors.surface, borderRadius: BorderRadius.xl, padding: 20, borderWidth: 1, borderColor: Colors.border }}>
+            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 24 }}>Your name</Text>
+            <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 16, lineHeight: 22, marginTop: 6 }}>
+              This is what RYZR and your coach call you.
+            </Text>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="First name"
+              placeholderTextColor={Colors.muted}
+              autoFocus
+              autoCapitalize="words"
+              autoComplete="name-given"
+              textContentType="givenName"
+              autoCorrect={false}
+              returnKeyType="done"
+              accessibilityLabel="Your name"
+              style={{
+                marginTop: 16,
+                minHeight: 56,
+                borderRadius: BorderRadius.lg,
+                borderWidth: 1,
+                borderColor: Colors.border,
+                backgroundColor: Colors.surface2,
+                color: Colors.text,
+                fontFamily: Fonts.medium,
+                fontSize: 20,
+                paddingHorizontal: 14,
+              }}
+            />
+            {nameDraft.includes('@') && (
+              <Text style={{ color: Colors.danger, fontFamily: Fonts.medium, fontSize: 16, marginTop: 8 }}>
+                That looks like an email address. Please type your name.
+              </Text>
+            )}
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
+              <TouchableOpacity
+                onPress={() => setNameOpen(false)}
+                accessibilityRole="button"
+                style={{ flex: 1, minHeight: 52, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 17 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (nameDraft.includes('@')) return;
+                  setProfile({ name: nameDraft });
+                  setNameOpen(false);
+                }}
+                accessibilityRole="button"
+                style={{ flex: 1, minHeight: 52, borderRadius: BorderRadius.lg, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.black, fontSize: 17 }}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         <ProfileHero
           avatar={avatar}
-          name={profile?.name ?? 'Athlete'}
+          name={cleanName(profile?.name) ?? 'Add your name'}
           isPremium={isPremium}
           onSwitch={() => setPickerOpen(true)}
         />
@@ -425,9 +493,50 @@ export function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* The buddy: everything about it in one place, in plain words. */}
+        <SectionHeader title="YOUR BUDDY" />
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+          <SettingRow icon="paw-outline" label="Choose your buddy" value={avatar.character.name} onPress={() => setPickerOpen(true)} />
+          <SettingRow
+            icon="phone-portrait-outline"
+            label={`Add ${avatar.character.name} to home screen`}
+            onPress={() => navigation.navigate('BuddySetup', { from: 'profile' })}
+          />
+          <SettingRow
+            icon="notifications-outline"
+            label="Reminders from your buddy"
+            rightElement={
+              <Switch
+                value={buddyReminders}
+                onValueChange={async (on) => {
+                  setBuddyReminders(on);
+                  if (on && !(await askNotificationPermission())) {
+                    Alert.alert(
+                      'Notifications are off',
+                      "To get reminders, turn on notifications for RYZR in your phone's Settings app.",
+                    );
+                  }
+                }}
+                trackColor={{ true: Colors.primary, false: Colors.surface3 }}
+                thumbColor={Colors.text}
+                accessibilityLabel="Reminders from your buddy"
+              />
+            }
+          />
+        </View>
+
         {/* Profile settings */}
         <SectionHeader title="MY PROFILE" />
         <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+          <SettingRow
+            icon="person-outline"
+            label="Your name"
+            value={cleanName(profile?.name) ?? 'Add'}
+            onPress={() => {
+              setNameDraft(cleanName(profile?.name) ?? '');
+              setNameOpen(true);
+            }}
+          />
           <SettingRow icon="body-outline" label="Body stats" value={profile?.weight_kg ? `${kgToDisplay(profile.weight_kg, profile.weight_unit ?? 'kg')} ${weightLabel(profile.weight_unit ?? 'kg')}` : '—'} onPress={openStatsModal} />
           <SettingRow icon="medical-outline" label="Injuries & limitations" value={`${injuries.length} noted`} onPress={openInjuriesModal} />
           <SettingRow

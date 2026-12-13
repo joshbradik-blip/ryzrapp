@@ -8,6 +8,7 @@
 
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { BUDDY_REMINDER_HOUR, type BuddyReminder } from './buddyReminders';
 
 const DAILY_ID = 'ryzr-daily-coach';
 const STREAK_ID = 'ryzr-streak-nudge';
@@ -129,4 +130,48 @@ export async function cancelNotification(id: string | null): Promise<void> {
   try {
     await Notifications.cancelScheduledNotificationAsync(id);
   } catch {}
+}
+
+// --- Companion check-ins ------------------------------------------------------
+// A fixed set of ids, so replanning cancels every earlier check-in without
+// touching the other notifications.
+const BUDDY_IDS = Array.from({ length: 16 }, (_, i) => `ryzr-buddy-${i}`);
+
+/** Replaces every scheduled companion check-in with `plan`. Never prompts
+ *  for permission: that is asked for in plain words in the setup screen. */
+export async function scheduleBuddyReminders(plan: readonly BuddyReminder[]): Promise<void> {
+  try {
+    await cancelBuddyReminders();
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    let i = 0;
+    for (const r of plan) {
+      if (i >= BUDDY_IDS.length) break;
+      const [y, m, d] = r.day.split('-').map(Number);
+      const fireAt = new Date(y, m - 1, d, BUDDY_REMINDER_HOUR, 0, 0, 0);
+      if (fireAt.getTime() <= Date.now()) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: BUDDY_IDS[i++],
+        content: { title: r.title, body: r.body },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
+      });
+    }
+  } catch {}
+}
+
+export async function cancelBuddyReminders(): Promise<void> {
+  await Promise.all(
+    BUDDY_IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})),
+  );
+}
+
+/** Asks for notification permission now, even if already declined once
+ *  this session: only called from a button the user just pressed. */
+export async function askNotificationPermission(): Promise<boolean> {
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
 }

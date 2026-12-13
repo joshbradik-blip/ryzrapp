@@ -26,7 +26,7 @@ import { Colors, Spacing, FontSize, BorderRadius } from '../../constants/theme';
 import { coachChatTurn, CoachMessage } from '../../lib/anthropic';
 import { COACH_TOOLS, buildPlanContext, executeCoachTool } from '../../lib/coachTools';
 import { readinessPromptContext } from '../../lib/readiness';
-import { useProfileStore } from '../../store/profileStore';
+import { firstNameOf, useProfileStore } from '../../store/profileStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useWearablesStore } from '../../store/wearablesStore';
 
@@ -102,7 +102,7 @@ export function CoachChatSheet({ visible, onClose }: Props) {
     trackEvent('coach_chat_message_sent', { voice: isVoice, image: !!pendingImage });
 
     const ctx = {
-      name: profile?.name ?? 'Athlete',
+      name: firstNameOf(profile?.name) ?? 'Athlete',
       workoutName: todayWorkout?.name,
       exerciseNames: todayWorkout?.exercises.map((e) => e.exercise.name) ?? [],
       readiness: readinessPromptContext(useWearablesStore.getState().readiness),

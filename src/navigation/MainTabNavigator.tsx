@@ -11,7 +11,7 @@ import { StoreScreen } from '../screens/store/StoreScreen';
 import { ProfileNavigator } from './ProfileNavigator';
 import { Colors, Fonts } from '../constants/theme';
 import { TabIcon, type TabName } from '../components/ui/TabIcon';
-import { useAvatarWidgetSync } from '../store/avatarStore';
+import { useAvatarWidgetSync, useBuddyReminders } from '../store/avatarStore';
 import { WIDGET_TAP_URL } from '../lib/avatarWidget';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -34,6 +34,7 @@ function useWidgetTapOpensToday() {
 
 export function MainTabNavigator() {
   useAvatarWidgetSync();
+  useBuddyReminders();
   useWidgetTapOpensToday();
   return (
     <Tab.Navigator

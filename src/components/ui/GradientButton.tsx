@@ -20,6 +20,9 @@ export function GradientButton({ title, onPress, icon, disabled, loading, style 
       disabled={disabled || loading}
       activeOpacity={0.85}
       style={style}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
     >
       <LinearGradient
         colors={[...Gradients.primary]}

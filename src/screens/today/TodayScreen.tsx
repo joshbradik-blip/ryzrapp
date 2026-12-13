@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TodayStackParamList } from '../../types';
-import { useProfileStore } from '../../store/profileStore';
+import { firstNameOf, useProfileStore } from '../../store/profileStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
 import { useHistoryStore } from '../../store/historyStore';
@@ -29,6 +29,7 @@ import { WeekStrip } from '../../components/today/WeekStrip';
 import { InjuryRiskCard } from '../../components/today/InjuryRiskCard';
 import { ProgramSections } from '../../components/today/ProgramSections';
 import { useAvatar } from '../../store/avatarStore';
+import { useSettingsStore } from '../../store/settingsStore';
 import { EnergyBalanceCard } from '../../components/nutrition/EnergyBalanceCard';
 import { useWearablesStore } from '../../store/wearablesStore';
 import { useNutritionStore } from '../../store/nutritionStore';
@@ -189,14 +190,18 @@ export function TodayScreen() {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const trainedToday = sessions.some((s) => new Date(s.started_at) >= todayStart);
-    if (trainedToday) {
+    // From the second missed day the companion's own check-in takes over,
+    // so nobody gets two evening nudges.
+    const buddyCovers =
+      useSettingsStore.getState().buddyReminders && (avatar.daysSinceWorkout ?? 0) >= 2;
+    if (trainedToday || buddyCovers) {
       cancelStreakNudge();
     } else {
       ensureNotificationPermissions().then((ok) => {
         if (ok) scheduleStreakNudge(currentStreak);
       });
     }
-  }, [loaded, sessions, currentStreak]);
+  }, [loaded, sessions, currentStreak, avatar.daysSinceWorkout]);
 
   const now = new Date();
   const hour = now.getHours();
@@ -230,8 +235,8 @@ export function TodayScreen() {
         <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 12, letterSpacing: 1 }}>{dateLine}</Text>
-            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 28, marginTop: 4 }} numberOfLines={1}>
-              {greeting}, {profile?.name ?? 'Athlete'}
+            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 28, marginTop: 4 }} numberOfLines={2}>
+              {firstNameOf(profile?.name) ? `${greeting}, ${firstNameOf(profile?.name)}` : `Good ${greeting.toLowerCase()}`}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

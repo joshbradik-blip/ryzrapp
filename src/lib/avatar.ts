@@ -1,17 +1,17 @@
 // The RYZR companion: a creature that grows with the user's consistency.
 //
-// Two deliberate design rules live in here, and both matter more than the
-// maths:
+// The rules, which matter more than the maths:
 //
-//  1. VITALITY NEVER GOES DOWN. Every day the app is opened and every day a
-//     workout is logged adds to a running total that is only ever summed from
-//     history — there is no decay term, so there is no way for a user to come
-//     back from a holiday and find weeks of progress deleted. That failure
-//     mode is the single fastest way to turn a retention feature into an
-//     uninstall.
-//  2. ABSENCE SHOWS IN MOOD, NOT SIZE. Time away from training dims the
-//     creature, slows it down and changes what it says, and one workout
-//     restores it completely. All of the urgency, none of the loss.
+//  1. TRAINING GROWS IT. Every day the app is opened and every day a workout
+//     is logged adds vitality; stages unlock at fixed thresholds.
+//  2. A FEW MISSED DAYS ONLY TIRE IT. Time away dims the creature, closes
+//     its eyes and changes what it says. One workout restores it completely.
+//  3. TWO FULL WEEKS AWAY COST A STAGE, like real fitness. On the 14th day
+//     without a workout (and every 14 days after that) it slips back to the
+//     start of the stage below. It never drops below the egg, a workout on
+//     that day prevents the slip, and the app warns about it in advance.
+//     Vitality is replayed from history day by day, so the result is still
+//     fully derived — nothing is stored that could drift.
 //
 // Opening the app is cheap, so it is worth little and it is NOT what the mood
 // reads from — otherwise someone could keep the creature bright and happy
@@ -75,8 +75,8 @@ const MOOD_COPY: Record<AvatarMood, { line: string; glow: number }> = {
   fired_up: { line: "Fired up — you trained today.", glow: 1 },
   happy: { line: 'Glowing from yesterday’s session.', glow: 0.92 },
   content: { line: 'Warm and waiting on you.', glow: 0.78 },
-  sleepy: { line: 'Getting sleepy — it misses training.', glow: 0.5 },
-  cold: { line: 'Gone cold. One workout brings it back.', glow: 0.28 },
+  sleepy: { line: 'Tired — a couple of missed days. It misses training.', glow: 0.5 },
+  cold: { line: 'Gone cold. Two weeks away and it slips back a stage.', glow: 0.28 },
 };
 
 /**
@@ -162,6 +162,10 @@ export function expressionForMood(mood: AvatarMood): AvatarExpression {
   }
 }
 
+/** Whole days without a workout after which the creature slips back a
+ *  stage. It slips again every this-many days after that. */
+export const SLIP_AFTER_DAYS = 14;
+
 export interface AvatarInput {
   /** Distinct local day keys the app was opened. Duplicates and order are
    *  tolerated; they are de-duplicated here. */
@@ -172,6 +176,11 @@ export interface AvatarInput {
   today?: string;
   /** Which line the user picked. Defaults to `flow`. */
   character?: AvatarCharacterId;
+  /** No slip can land on or before this day; earlier days still earn
+   *  vitality. The app passes the day this install first had the slip rule
+   *  (so no one is punished for a break taken before it existed), or the
+   *  oldest loaded workout if history was truncated, whichever is later. */
+  historyStart?: string;
 }
 
 export interface AvatarState {
@@ -196,6 +205,13 @@ export interface AvatarState {
   progressToNext: number;
   /** True once the creature has reached the last stage. */
   maxed: boolean;
+  /** Days until it next slips back a stage if no workout is logged; null
+   *  when there is nothing left to lose (an egg with no vitality). */
+  slipsInDays: number | null;
+  /** This character's name for what it would slip back to. */
+  slipToName: string | null;
+  /** Day key of the most recent slip, or null if it has never slipped. */
+  lastSlipDay: string | null;
 }
 
 export function wholeDaysBetween(fromKey: string, toKey: string): number {
@@ -206,6 +222,18 @@ export function wholeDaysBetween(fromKey: string, toKey: string): number {
     return Date.UTC(y, m - 1, d, 12);
   };
   return Math.round((parse(toKey) - parse(fromKey)) / 86400000);
+}
+
+function parseDay(k: string): number {
+  const [y, m, d] = k.split('-').map(Number);
+  return Date.UTC(y, m - 1, d, 12);
+}
+
+function addDays(k: string, n: number): string {
+  const t = new Date(parseDay(k) + n * 86400000);
+  const m = String(t.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(t.getUTCDate()).padStart(2, '0');
+  return `${t.getUTCFullYear()}-${m}-${d}`;
 }
 
 export function stageFor(vitality: number): AvatarStage {
@@ -237,7 +265,7 @@ export const MOOD_LADDER: readonly { readonly fromDays: number; readonly mood: A
   { fromDays: 0, mood: 'fired_up' },
   { fromDays: 1, mood: 'happy' },
   { fromDays: 2, mood: 'content' },
-  { fromDays: 4, mood: 'sleepy' },
+  { fromDays: 3, mood: 'sleepy' },
   { fromDays: 7, mood: 'cold' },
 ];
 
@@ -245,7 +273,7 @@ export function moodFor(daysSinceWorkout: number | null): AvatarMood {
   if (daysSinceWorkout === null) return 'new';
   if (daysSinceWorkout <= 0) return 'fired_up';
   if (daysSinceWorkout === 1) return 'happy';
-  if (daysSinceWorkout <= 3) return 'content';
+  if (daysSinceWorkout === 2) return 'content';
   if (daysSinceWorkout <= 6) return 'sleepy';
   return 'cold';
 }
@@ -262,8 +290,7 @@ export function computeAvatar(input: AvatarInput): AvatarState {
 
   const openDayCount = open.size;
   const workoutDayCount = workouts.size;
-  const vitality =
-    openDayCount * VITALITY_PER_OPEN_DAY + workoutDayCount * VITALITY_PER_WORKOUT_DAY;
+  const { vitality, anchor, lastSlipDay } = replay(open, workouts, today, input.historyStart);
 
   const stage = stageFor(vitality);
 
@@ -277,6 +304,17 @@ export function computeAvatar(input: AvatarInput): AvatarState {
   const next = STAGES[stage.index + 1] ?? null;
   const span = next ? next.at - stage.at : 0;
   const character = characterById(input.character);
+
+  // Counted from the last workout (or, for someone who has never trained,
+  // the first day on record), the same anchor the replay slips from.
+  let slipsInDays: number | null = null;
+  let slipToName: string | null = null;
+  if (anchor !== null && vitality > 0) {
+    const gap = Math.max(0, wholeDaysBetween(anchor, today));
+    slipsInDays = SLIP_AFTER_DAYS - (gap % SLIP_AFTER_DAYS);
+    const to = STAGES[Math.max(0, stage.index - 1)];
+    slipToName = character.stageNames[to.index] ?? to.name;
+  }
 
   return {
     vitality,
@@ -293,7 +331,42 @@ export function computeAvatar(input: AvatarInput): AvatarState {
     nextStageAt: next ? next.at : null,
     progressToNext: next && span > 0 ? Math.min(1, (vitality - stage.at) / span) : 1,
     maxed: next === null,
+    slipsInDays,
+    slipToName,
+    lastSlipDay,
   };
+}
+
+/** Replays vitality day by day so two weeks off can cost a stage. */
+function replay(
+  open: ReadonlySet<string>,
+  workouts: ReadonlySet<string>,
+  today: string,
+  historyStart?: string,
+): { vitality: number; anchor: string | null; lastSlipDay: string | null } {
+  const days = [...open].sort();
+  if (days.length === 0) return { vitality: 0, anchor: null, lastSlipDay: null };
+  const last = days[days.length - 1] > today ? days[days.length - 1] : today;
+
+  let vitality = 0;
+  let anchor = days[0];
+  let lastSlipDay: string | null = null;
+  // Bounded by the span of history: at most a few years of single steps.
+  for (let d = days[0]; d <= last; d = addDays(d, 1)) {
+    const gap = wholeDaysBetween(anchor, d);
+    const slipCounts = !historyStart || d > historyStart;
+    if (slipCounts && !workouts.has(d) && gap > 0 && gap % SLIP_AFTER_DAYS === 0 && vitality > 0) {
+      const s = stageFor(vitality);
+      vitality = s.index > 0 ? STAGES[s.index - 1].at : 0;
+      lastSlipDay = d;
+    }
+    if (open.has(d)) vitality += VITALITY_PER_OPEN_DAY;
+    if (workouts.has(d)) {
+      vitality += VITALITY_PER_WORKOUT_DAY;
+      anchor = d;
+    }
+  }
+  return { vitality, anchor, lastSlipDay };
 }
 
 /** Vitality a workout logged today would add, given what is already banked.

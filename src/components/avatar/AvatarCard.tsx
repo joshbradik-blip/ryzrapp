@@ -27,7 +27,7 @@ interface Props {
  */
 export function AvatarCard({ avatar, variant = 'row', style }: Props) {
   const seenStage = useAvatarStore((s) => s.seenStage);
-  const markStageSeen = useAvatarStore((s) => s.markStageSeen);
+  const setSeenStage = useAvatarStore((s) => s.setSeenStage);
 
   // The banner is driven by local state, not by `stage.index > seenStage`
   // directly. Marking the stage seen is what stops it showing again on the
@@ -36,16 +36,25 @@ export function AvatarCard({ avatar, variant = 'row', style }: Props) {
   // tear it off screen before anyone could read it. Holding the celebrated
   // stage locally keeps it up for as long as the card is on screen, while
   // the persisted `seenStage` still limits it to once per stage.
-  const [celebrating, setCelebrating] = useState<number | null>(null);
+  const [change, setChange] = useState<{ kind: 'grew' | 'slipped'; index: number } | null>(null);
 
   useEffect(() => {
-    if (avatar.stage.index > seenStage) {
-      setCelebrating(avatar.stage.index);
-      markStageSeen(avatar.stage.index);
+    if (avatar.stage.index !== seenStage) {
+      setChange({ kind: avatar.stage.index > seenStage ? 'grew' : 'slipped', index: avatar.stage.index });
+      setSeenStage(avatar.stage.index);
     }
-  }, [avatar.stage.index, seenStage, markStageSeen]);
+  }, [avatar.stage.index, seenStage, setSeenStage]);
 
-  const grewUp = celebrating === avatar.stage.index;
+  const grewUp = change?.kind === 'grew' && change.index === avatar.stage.index;
+  const slipped = change?.kind === 'slipped' && change.index === avatar.stage.index;
+
+  // Warn once a few days have gone by, so the slip is never a surprise.
+  const slipWarning =
+    !slipped && avatar.slipsInDays !== null && (avatar.daysSinceWorkout ?? 0) >= 3
+      ? avatar.stage.index > 0
+        ? `Slips back to ${avatar.slipToName} in ${avatar.slipsInDays} ${avatar.slipsInDays === 1 ? 'day' : 'days'}`
+        : `Loses its progress in ${avatar.slipsInDays} ${avatar.slipsInDays === 1 ? 'day' : 'days'}`
+      : null;
 
   const asleep = avatar.mood === 'sleepy' || avatar.mood === 'cold';
 
@@ -82,16 +91,22 @@ export function AvatarCard({ avatar, variant = 'row', style }: Props) {
     </View>
   );
 
-  const banner = grewUp && (
+  const bannerText = grewUp
+    ? `It grew into ${avatar.stageName} 🔥`
+    : slipped
+      ? `Two weeks without training — it shrank back to ${avatar.stageName}. A workout starts it growing again.`
+      : slipWarning;
+  const bannerColor = grewUp ? Colors.primary : Colors.danger;
+  const banner = bannerText && (
     <View style={{
       marginTop: 12,
-      backgroundColor: Colors.primary + '1F',
+      backgroundColor: bannerColor + '1F',
       borderRadius: 10,
       paddingVertical: 9,
       paddingHorizontal: 12,
     }}>
-      <Text style={{ color: Colors.primary, fontSize: 13, fontFamily: Fonts.black }}>
-        It grew into {avatar.stageName} 🔥
+      <Text style={{ color: bannerColor, fontSize: 14, fontFamily: Fonts.bold, lineHeight: 19 }}>
+        {bannerText}
       </Text>
     </View>
   );
@@ -110,7 +125,7 @@ export function AvatarCard({ avatar, variant = 'row', style }: Props) {
     borderRadius: BorderRadius.xl,
     padding: 14,
     borderWidth: 1,
-    borderColor: grewUp ? Colors.primary : Colors.border,
+    borderColor: grewUp ? Colors.primary : slipped ? Colors.danger : Colors.border,
   };
 
   if (variant === 'tile') {
@@ -120,7 +135,7 @@ export function AvatarCard({ avatar, variant = 'row', style }: Props) {
         <View onLayout={(e) => setTileWidth(Math.floor(e.nativeEvent.layout.width))}>
           {tileWidth > 0 && art(tileWidth)}
         </View>
-        <Text style={{ color: Colors.text, fontSize: 22, fontFamily: Fonts.black, marginTop: 10 }} numberOfLines={1}>
+        <Text style={{ color: Colors.text, fontSize: 22, fontFamily: Fonts.black, marginTop: 10 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
           {avatar.stageName}
         </Text>
         <Text style={{ color: Colors.textSecondary, fontSize: 13, fontFamily: Fonts.regular, marginTop: 2, lineHeight: 17 }}>

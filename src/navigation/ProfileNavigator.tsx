@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ProfileStackParamList } from '../types';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import { BuddySetupScreen } from '../screens/onboarding/BuddySetupScreen';
 import { WearablesScreen } from '../screens/profile/WearablesScreen';
 import { ReferralScreen } from '../screens/profile/ReferralScreen';
 import { ProfileBasicsScreen } from '../screens/onboarding/ProfileBasicsScreen';
@@ -25,6 +26,7 @@ export function ProfileNavigator() {
       }}
     >
       <Stack.Screen name="ProfileHome" component={ProfileScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="BuddySetup" component={BuddySetupScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="Wearables"
         component={WearablesScreen}
