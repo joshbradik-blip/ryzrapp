@@ -20,6 +20,7 @@
 import {
   MOOD_LADDER,
   dayKey,
+  dimForGlow,
   expressionForMood,
   moodCopy,
   wholeDaysBetween,
@@ -49,7 +50,7 @@ export interface WidgetMoodRung {
   mood: AvatarMood;
   expression: AvatarExpression;
   line: string;
-  /** 0..1 brightness; the widget dims the still by `(1 - glow) * 0.55`,
+  /** 0..1 brightness; the widget dims the still by `dimForGlow(glow)`,
    *  the same overlay `CompanionArt` uses in the app. */
   glow: number;
 }
@@ -78,7 +79,7 @@ export interface WidgetView {
   line: string;
   glow: number;
   image: string;
-  /** 0..0.55 black overlay opacity over the still. */
+  /** Overlay opacity over the still, from `dimForGlow`. */
   dim: number;
 }
 
@@ -133,7 +134,7 @@ export function widgetViewFor(snapshot: WidgetSnapshot, today: string = dayKey()
     line: pick.line,
     glow,
     image: snapshot.images[pick.expression],
-    dim: Math.round((1 - glow) * 0.55 * 1000) / 1000,
+    dim: dimForGlow(glow),
   };
 }
 

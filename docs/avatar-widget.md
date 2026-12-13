@@ -59,6 +59,15 @@ cannot go out as an OTA update.**
 The iOS widget needs iOS 17 or later. Older phones just don't show it in the
 widget gallery, and the app is unaffected.
 
+## Contrast
+
+Most of the art is dark charcoal, so the creature gets a warm ember glow
+behind it and its tile a thin ember rim, in the app (`CompanionArt`) and on
+both widgets. The mood dim layer is capped by `DIM_STRENGTH` in `avatar.ts`
+(0.25), which the iOS widget repeats as `dimStrength`. Android draws the
+glow from `assets/widget-glow.png`, because widgets there can't draw a
+radial gradient.
+
 ## Changing it
 
 - Colours: Swift can't read `src/constants/theme.ts`, so

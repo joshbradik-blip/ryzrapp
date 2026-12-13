@@ -19,6 +19,8 @@ private let appGroup = "group.com.ryzr.app"
 private let snapshotKey = "ryzr.avatarWidget"
 private let snapshotVersion = 1
 private let tapURL = URL(string: "ryzr://today")!
+/// `DIM_STRENGTH` in src/lib/avatar.ts.
+private let dimStrength = 0.25
 
 // MARK: - Snapshot
 
@@ -197,15 +199,25 @@ private struct CreatureView: View {
 
   var body: some View {
     ZStack {
+      // Warm light behind the creature, as CompanionArt draws in the app.
+      // Never fully off, so even a cold creature reads against the tile.
+      RadialGradient(
+        colors: [Color("Ember").opacity(0.4 + 0.3 * clamped), Color("Ember").opacity(0)],
+        center: UnitPoint(x: 0.5, y: 0.58),
+        startRadius: 0,
+        endRadius: 80
+      )
       if let image {
         Image(uiImage: image).resizable().scaledToFit()
       } else {
         Image("WidgetPreview").resizable().scaledToFit()
       }
-      // Same overlay CompanionArt uses: (1 - glow) * 0.55 of the background.
-      Color("DimOverlay").opacity((1 - min(1, max(0, glow))) * 0.55)
+      // Same overlay CompanionArt uses: `dimForGlow` in avatar.ts.
+      Color("DimOverlay").opacity((1 - clamped) * dimStrength)
     }
   }
+
+  private var clamped: Double { min(1, max(0, glow)) }
 }
 
 struct AvatarWidgetView: View {
@@ -227,6 +239,8 @@ struct AvatarWidgetView: View {
       }
     }
     .containerBackground(for: .widget) { Color("CompanionTile") }
+    // Thin ember rim, matching Colors.companionRim on the in-app tile.
+    .overlay(ContainerRelativeShape().strokeBorder(Color("Ember").opacity(0.45), lineWidth: 2))
     .widgetURL(tapURL)
   }
 

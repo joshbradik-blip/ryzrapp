@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Animated, Image, View, ViewStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Video, ResizeMode } from 'expo-av';
 import { BorderRadius, Colors } from '../../constants/theme';
-import { AvatarMood, AvatarStage, expressionForMood } from '../../lib/avatar';
+import { AvatarMood, AvatarStage, dimForGlow, expressionForMood } from '../../lib/avatar';
 import type { AvatarCharacterId } from '../../lib/avatar';
 import { avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
 import { RyzrPet } from './RyzrPet';
@@ -57,7 +58,12 @@ export function CompanionArt({
   // the breathing — a looping video is the larger motion of the two.
   const videoOk = configured && !!videoUrl && failedVideo !== key && moving && isFocused;
 
-  const dim = (1 - Math.max(0, Math.min(1, glow))) * 0.55;
+  const dim = dimForGlow(glow);
+  // Unique per instance: SVG ids are document-global (see RyzrPet).
+  const glowId = `companion-glow-${useId().replace(/:/g, '')}`;
+  // Never fully off: even a cold creature needs light behind it to read
+  // against the tile. Brighter when it is fired up.
+  const glowOpacity = 0.4 + 0.3 * Math.max(0, Math.min(1, glow));
 
   return (
     <View
@@ -68,6 +74,8 @@ export function CompanionArt({
           borderRadius: BorderRadius.md,
           overflow: 'hidden',
           backgroundColor: Colors.companionTile,
+          borderWidth: 1.5,
+          borderColor: Colors.companionRim,
         },
         style,
       ]}
@@ -75,6 +83,25 @@ export function CompanionArt({
       accessibilityRole="image"
       accessibilityLabel={`Your companion, ${stage.name}`}
     >
+      {/* Warm light behind the creature. A transparent still sits on top of
+          it; an opaque clip covers it, which is fine because clips only play
+          for the awake, brighter moods. */}
+      <Svg
+        pointerEvents="none"
+        width={size}
+        height={size}
+        style={{ position: 'absolute', left: 0, top: 0 }}
+      >
+        <Defs>
+          <RadialGradient id={glowId} cx="50%" cy="58%" r="50%">
+            <Stop offset="0" stopColor={Colors.companionGlow} stopOpacity={glowOpacity} />
+            <Stop offset="0.55" stopColor={Colors.companionGlow} stopOpacity={glowOpacity * 0.35} />
+            <Stop offset="1" stopColor={Colors.companionGlow} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={size} height={size} fill={`url(#${glowId})`} />
+      </Svg>
+
       {/* The breathing scale belongs to the creature, not to the tile. On the
           tile it scaled the alcove's background and rounded corners too, so
           the box pulsed rather than the animal. A clip is excluded entirely:

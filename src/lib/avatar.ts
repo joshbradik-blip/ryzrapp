@@ -214,6 +214,17 @@ export function stageFor(vitality: number): AvatarStage {
   return out;
 }
 
+/** How dark the overlay over the creature gets at glow 0. Kept low on
+ *  purpose: the art is already dark, and at 0.55 a cold creature all but
+ *  vanished into its tile. Also used by both home screen widgets (the iOS
+ *  one repeats it as `dimStrength` in AvatarWidget.swift). */
+export const DIM_STRENGTH = 0.25;
+
+/** Overlay opacity for a 0..1 glow. */
+export function dimForGlow(glow: number): number {
+  return Math.round((1 - Math.max(0, Math.min(1, glow))) * DIM_STRENGTH * 1000) / 1000;
+}
+
 /** The line and brightness a mood is shown with. */
 export function moodCopy(mood: AvatarMood): { line: string; glow: number } {
   return MOOD_COPY[mood];

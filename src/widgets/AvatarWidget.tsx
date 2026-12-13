@@ -13,6 +13,7 @@ import {
   OverlapWidget,
   TextWidget,
   type HexColor,
+  type RgbaColor,
 } from 'react-native-android-widget';
 import { Colors } from '../constants/theme';
 import { WIDGET_TAP_URL, widgetViewFor, type WidgetSnapshot } from '../lib/avatarWidget';
@@ -21,12 +22,20 @@ export const ANDROID_WIDGET_SMALL = 'RyzrCompanion';
 export const ANDROID_WIDGET_WIDE = 'RyzrCompanionWide';
 
 const hex = (c: string) => c as HexColor;
+const RIM = Colors.companionRim as RgbaColor;
 const TAP = { clickAction: 'OPEN_URI', clickActionData: { uri: WIDGET_TAP_URL } } as const;
 
 function Creature({ snapshot, size }: { snapshot: WidgetSnapshot; size: number }) {
   const view = widgetViewFor(snapshot);
   return (
     <OverlapWidget style={{ width: size, height: size }}>
+      {/* Warm light behind the creature, as CompanionArt draws in the app;
+          a baked PNG because widgets can't draw a radial gradient. */}
+      <ImageWidget
+        image={require('../../assets/widget-glow.png')}
+        imageWidth={size}
+        imageHeight={size}
+      />
       <ImageWidget image={view.image as `https:${string}`} imageWidth={size} imageHeight={size} />
       {/* Same dim overlay CompanionArt puts over a still in the app. */}
       <FlexWidget
@@ -49,6 +58,8 @@ function Empty() {
         width: 'match_parent',
         backgroundColor: hex(Colors.companionTile),
         borderRadius: 22,
+        borderWidth: 2,
+        borderColor: RIM,
         alignItems: 'center',
         justifyContent: 'center',
         padding: 12,
@@ -73,6 +84,8 @@ export function AvatarWidgetSmall({ snapshot }: { snapshot: WidgetSnapshot | nul
         width: 'match_parent',
         backgroundColor: hex(Colors.companionTile),
         borderRadius: 22,
+        borderWidth: 2,
+        borderColor: RIM,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -96,6 +109,8 @@ export function AvatarWidgetWide({ snapshot }: { snapshot: WidgetSnapshot | null
         width: 'match_parent',
         backgroundColor: hex(Colors.companionTile),
         borderRadius: 22,
+        borderWidth: 2,
+        borderColor: RIM,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,

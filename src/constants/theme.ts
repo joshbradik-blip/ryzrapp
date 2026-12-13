@@ -20,6 +20,12 @@ export const Colors = {
   // background and the tile matches it — the creature then reads as living
   // in a lit alcove rather than sitting on a visible video rectangle.
   companionTile: '#0E0E0E',
+  // Warm light behind the creature and a thin rim on its tile. Most of the
+  // art is dark charcoal and sleeps under a dim layer, so without these it
+  // sinks into the near-black tile. Mirrored in
+  // targets/avatar-widget/expo-target.config.js for the iOS widget.
+  companionGlow: '#FF6B22',
+  companionRim: 'rgba(255, 107, 34, 0.45)',
 };
 
 // Ember gradient pairs for CTAs and accents.
