@@ -16,6 +16,8 @@ import {
   VITALITY_PER_OPEN_DAY,
   VITALITY_PER_WORKOUT_DAY,
   dayKey,
+  dimForGlow,
+  DIM_STRENGTH,
 } from './avatar';
 import { avatarAssetKey, avatarMediaAssets, avatarImageUrl, avatarVideoUrl } from './avatarMedia';
 import companionTile from '../constants/companionTile.json';
@@ -363,4 +365,12 @@ test('the tile gradient reaches the farthest corner, so no clip corner is clampe
   assert.ok(Math.abs(companionTile.radius - farthest) < 0.002, `radius ${companionTile.radius} vs ${farthest}`);
   assert.equal(companionTile.stops[0][0], 0);
   assert.equal(companionTile.stops[companionTile.stops.length - 1][0], 1);
+});
+
+test('the mood dim is light enough that a cold creature stays visible', () => {
+  assert.equal(dimForGlow(1), 0);
+  assert.equal(dimForGlow(0), DIM_STRENGTH);
+  assert.ok(DIM_STRENGTH <= 0.3, 'a darker overlay sinks the dark art into its tile');
+  assert.equal(dimForGlow(2), 0);
+  assert.equal(dimForGlow(-1), DIM_STRENGTH);
 });

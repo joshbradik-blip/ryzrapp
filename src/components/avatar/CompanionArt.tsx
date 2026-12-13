@@ -3,7 +3,7 @@ import { Animated, Image, View, ViewStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Video, ResizeMode } from 'expo-av';
 import { BorderRadius, Colors } from '../../constants/theme';
-import { AvatarMood, AvatarStage, expressionForMood } from '../../lib/avatar';
+import { AvatarMood, AvatarStage, dimForGlow, expressionForMood } from '../../lib/avatar';
 import type { AvatarCharacterId } from '../../lib/avatar';
 import { avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
 import { RyzrPet } from './RyzrPet';
@@ -63,7 +63,7 @@ export function CompanionArt({
   // the breathing — a looping video is the larger motion of the two.
   const videoOk = configured && !!videoUrl && failedVideo !== key && moving && isFocused;
 
-  const dim = (1 - Math.max(0, Math.min(1, glow))) * 0.55;
+  const dim = dimForGlow(glow);
 
   return (
     <View

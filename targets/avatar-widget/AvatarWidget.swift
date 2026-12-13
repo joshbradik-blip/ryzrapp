@@ -19,6 +19,8 @@ private let appGroup = "group.com.ryzr.app"
 private let snapshotKey = "ryzr.avatarWidget"
 private let snapshotVersion = 1
 private let tapURL = URL(string: "ryzr://today")!
+/// `DIM_STRENGTH` in src/lib/avatar.ts.
+private let dimStrength = 0.25
 
 // MARK: - Snapshot
 
@@ -202,8 +204,8 @@ private struct CreatureView: View {
       } else {
         Image("WidgetPreview").resizable().scaledToFit()
       }
-      // Same overlay CompanionArt uses: (1 - glow) * 0.55 of the background.
-      Color("DimOverlay").opacity((1 - min(1, max(0, glow))) * 0.55)
+      // Same overlay CompanionArt uses: `dimForGlow` in avatar.ts.
+      Color("DimOverlay").opacity((1 - min(1, max(0, glow))) * dimStrength)
     }
   }
 }
