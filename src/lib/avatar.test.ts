@@ -58,6 +58,14 @@ test('the very first workout hatches the egg the same day', () => {
   assert.equal(a.mood, 'fired_up');
 });
 
+test('opening the app alone never hatches the egg', () => {
+  const a = computeAvatar({ openDays: daysUpTo(TODAY, 10), workoutDays: [], today: TODAY });
+  assert.ok(a.vitality >= STAGES[1].at, 'open days still bank vitality');
+  assert.equal(a.stage.id, 'egg');
+  const hatched = computeAvatar({ openDays: daysUpTo(TODAY, 10), workoutDays: [TODAY], today: TODAY });
+  assert.ok(hatched.stage.index >= 1, 'the first workout hatches it, with the banked vitality');
+});
+
 test('duplicate day keys are counted once', () => {
   const a = computeAvatar({
     openDays: [TODAY, TODAY, TODAY],
@@ -210,7 +218,7 @@ test('a realistic 4-workouts-a-week user reaches Cub inside two weeks', () => {
 });
 
 test('progress runs 0..1 inside a stage and pins at 1 when maxed', () => {
-  const mid = computeAvatar({ openDays: daysUpTo(TODAY, 8), workoutDays: [], today: TODAY });
+  const mid = computeAvatar({ openDays: daysUpTo(TODAY, 8), workoutDays: [TODAY], today: TODAY });
   assert.ok(mid.progressToNext > 0 && mid.progressToNext < 1);
   assert.equal(mid.nextStageAt, STAGES[mid.stage.index + 1].at);
 

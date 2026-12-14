@@ -20,7 +20,7 @@
     "postinstall": "patch-package",
     "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts",
     "test:timed": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/timedExercise.test.ts",
-    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts ./src/lib/avatarWidget.test.ts ./src/lib/buddyReminders.test.ts"
+    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts ./src/lib/avatarMood.test.ts ./src/lib/avatarWidget.test.ts ./src/lib/buddyReminders.test.ts"
   },
   "bin": {
     "ryzr": "./scripts/cli.mjs"

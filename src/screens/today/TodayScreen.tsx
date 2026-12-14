@@ -28,7 +28,12 @@ import { TodayBento } from '../../components/today/TodayBento';
 import { WeekStrip } from '../../components/today/WeekStrip';
 import { InjuryRiskCard } from '../../components/today/InjuryRiskCard';
 import { ProgramSections } from '../../components/today/ProgramSections';
-import { useAvatar } from '../../store/avatarStore';
+import { useAvatar, useAvatarStore } from '../../store/avatarStore';
+import { CompanionArt } from '../../components/avatar/CompanionArt';
+import { CompanionIntro } from '../../components/avatar/CompanionIntro';
+import { CompanionSheet } from '../../components/avatar/CompanionSheet';
+import { fetchPrograms } from '../../lib/programs';
+import type { WorkoutProgram } from '../../types';
 import { useSettingsStore } from '../../store/settingsStore';
 import { EnergyBalanceCard } from '../../components/nutrition/EnergyBalanceCard';
 import { useWearablesStore } from '../../store/wearablesStore';
@@ -69,6 +74,34 @@ export function TodayScreen() {
   const nutritionEntries = useNutritionStore((s) => s.entries);
   const riskSignals = useMemo(() => assessInjuryRisk(), [sets, injuries]);
   const [chatOpen, setChatOpen] = useState(false);
+  const [companionOpen, setCompanionOpen] = useState(false);
+  // The first-open pop-up waits for real history, so someone who already
+  // trains is never shown "hatches after your first workout".
+  const introSeenAt = useAvatarStore((s) => s.introSeenAt);
+  const showIntro = loaded && useAvatarStore.persist.hasHydrated() && !introSeenAt;
+  // After the user scrolls past the companion card it shrinks to a badge,
+  // giving the workout the space back.
+  const [collapsed, setCollapsed] = useState(false);
+
+  // When the mood carries a nudge (a lighter day while recovering, a short
+  // session after missed days), the session card offers that first. It never
+  // replaces or hides the planned workout.
+  const nudge = avatar.moodInfo.nudge;
+  const [programs, setPrograms] = useState<WorkoutProgram[]>([]);
+  useEffect(() => {
+    if (!nudge || programs.length > 0) return;
+    let alive = true;
+    fetchPrograms().then((p) => { if (alive) setPrograms(p); }).catch(() => {});
+    return () => { alive = false; };
+  }, [nudge, programs.length]);
+  const suggestion = useMemo(() => {
+    if (!nudge || programs.length === 0) return null;
+    const byLength = [...programs].sort((a, b) => a.durationMin - b.durationMin);
+    if (nudge === 'lighter') {
+      return byLength.find((p) => /flex|mobil|stretch|recover|balance|yoga/i.test(`${p.category} ${p.name}`)) ?? byLength[0];
+    }
+    return byLength[0];
+  }, [nudge, programs]);
   const [regenerating, setRegenerating] = useState(false);
 
   const openMembership = useOpenMembership();
@@ -213,7 +246,6 @@ export function TodayScreen() {
   ].filter(Boolean).join(' · ');
   const sessionStarts = useMemo(() => sessions.map((s) => s.started_at), [sessions]);
 
-  const streak = currentStreak;
   const weekPlanned = workouts.length;
 
   // Upcoming workouts in plan order, starting after the current one and
@@ -230,6 +262,11 @@ export function TodayScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 96 }}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > 260;
+          if (past !== collapsed) setCollapsed(past);
+        }}
       >
         {/* Header */}
         <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -240,25 +277,6 @@ export function TodayScreen() {
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {/* Streak — ember only while it is alive. */}
-            <View
-              style={{
-                height: 44,
-                paddingHorizontal: 12,
-                borderRadius: 14,
-                backgroundColor: Colors.surface,
-                borderWidth: 1,
-                borderColor: streak > 0 ? Colors.primary : Colors.border,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-              }}
-              accessible
-              accessibilityLabel={`${streak} day streak`}
-            >
-              <Ionicons name="flame" size={16} color={streak > 0 ? Colors.primary : Colors.muted} />
-              <Text style={{ color: streak > 0 ? Colors.text : Colors.textSecondary, fontFamily: Fonts.black, fontSize: 16 }}>{streak}</Text>
-            </View>
             {/* Exercise Library — look up any movement without a workout running. */}
             <TouchableOpacity
               onPress={() => navigation.navigate('ExerciseLibrary')}
@@ -284,7 +302,7 @@ export function TodayScreen() {
         {/* The companion, beside recovery readiness when a wearable has
             synced. First on the page: it is the reason to come back, and the
             session card sits right under it. */}
-        <TodayBento avatar={avatar} readiness={readiness} isPremium={isPremium} />
+        <TodayBento avatar={avatar} readiness={readiness} isPremium={isPremium} onOpenCompanion={() => setCompanionOpen(true)} />
 
         {/* Predictive injury risk (shows only when a joint has an elevated signal) */}
         <InjuryRiskCard signals={riskSignals} />
@@ -302,6 +320,34 @@ export function TodayScreen() {
             borderRadius: BorderRadius.xl,
             padding: 18,
           }}>
+            {suggestion && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('ProgramDetail', { programId: suggestion.id })}
+                accessibilityRole="button"
+                style={{
+                  minHeight: 44,
+                  marginBottom: 14,
+                  borderRadius: 14,
+                  backgroundColor: Colors.background,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <Ionicons name={nudge === 'lighter' ? 'leaf-outline' : 'timer-outline'} size={18} color={Colors.iceSoft} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 0.5 }}>
+                    {nudge === 'lighter' ? 'LIGHTER OPTION' : 'SHORT ONE'}
+                  </Text>
+                  <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 15 }} numberOfLines={1}>
+                    {`${suggestion.name} · ${suggestion.durationMin} min`}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.muted} />
+              </TouchableOpacity>
+            )}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1 }}>
                 {`TODAY · ${todayWorkout.estimated_duration_min} MIN`}
@@ -512,12 +558,60 @@ export function TodayScreen() {
       )}
     </TouchableOpacity>
 
+    {/* The companion, shrunk to a badge once the card has scrolled away. */}
+    {collapsed && (
+      <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, right: 16 }} pointerEvents="box-none">
+        <TouchableOpacity
+          onPress={() => setCompanionOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${avatar.name}. ${avatar.moodLine}`}
+          style={styles.companionBadge}
+        >
+          <CompanionArt
+            character={avatar.character.id}
+            stage={avatar.stage}
+            mood={avatar.mood}
+            glow={avatar.glow}
+            size={36}
+            radius={18}
+            animate={false}
+            gear={avatar.milestones.earned.map((m) => m.id)}
+          />
+          {avatar.moodInfo.streak > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingRight: 6 }}>
+              <Ionicons name="flame" size={13} color={Colors.primary} />
+              <Text style={{ color: Colors.text, fontFamily: Fonts.monoBold, fontSize: 12 }}>{avatar.moodInfo.streak}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </SafeAreaView>
+    )}
+
     <CoachChatSheet visible={chatOpen} onClose={() => setChatOpen(false)} />
+    <CompanionSheet visible={companionOpen} onClose={() => setCompanionOpen(false)} avatar={avatar} />
+    <CompanionIntro visible={showIntro} avatar={avatar} onDone={() => {}} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  companionBadge: {
+    marginTop: 8,
+    minHeight: 44,
+    padding: 4,
+    borderRadius: 24,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    shadowColor: Colors.background,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 10,
+    elevation: 8,
+  },
   coachFab: {
     position: 'absolute',
     bottom: 28,

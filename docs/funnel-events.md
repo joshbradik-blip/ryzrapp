@@ -270,6 +270,12 @@ so they are **not** deduped per launch (except `app_opened`).
 | `nutrition_logged` | Food entries saved by any path (`props.count`) |
 | `coach_chat_opened` | AI coach chat sheet opened |
 | `coach_chat_message_sent` | User sent a message (`props.voice`, `props.image`) |
+| `avatar_intro_shown` | First-open companion pop-up shown on Today |
+| `avatar_named` | User named their companion (`props.character`, `props.source`: `intro` or `rename`) |
+| `avatar_hatched` | Hatch moment played (`props.character`; `props.source`: `intro` for existing users, `workout` for the first workout) |
+| `avatar_mood_shown` | Once a day: today's mood (`props.mood`, `props.variant`, `props.wearable`) |
+| `avatar_milestone_unlocked` | A lifetime-workout milestone was celebrated (`props.milestone`) |
+| `avatar_health_prompt_shown` / `_accepted` | The "let your companion see how you slept" ask in the avatar sheet |
 
 These only exist from the app version that ships them (an OTA update on the
 1.0.19 runtime). Earlier installs send none of them, so adoption and retention

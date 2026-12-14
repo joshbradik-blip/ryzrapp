@@ -6,6 +6,9 @@ export interface HistorySession {
   started_at: string;
   completed_at: string | null;
   total_volume_kg: number | null;
+  /** 1..5, 5 hardest. Read by the companion's mood (lib/avatarMood.ts). */
+  felt_rating?: number | null;
+  duration_seconds?: number | null;
 }
 
 export interface HistorySet {

@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { BorderRadius, Colors, Fonts } from '../../constants/theme';
 import { SectionLabel } from '../ui/SectionLabel';
 import { AvatarCard } from '../avatar/AvatarCard';
-import type { AvatarState } from '../../lib/avatar';
+import type { CompanionState } from '../../store/avatarStore';
 import type { ReadinessResult } from '../../lib/readiness';
 import { ReadinessGauge } from './ReadinessGauge';
 
@@ -22,9 +22,11 @@ const cell = {
 } as const;
 
 interface Props {
-  avatar: AvatarState;
+  avatar: CompanionState;
   readiness: ReadinessResult | null;
   isPremium: boolean;
+  /** Opens the avatar sheet. */
+  onOpenCompanion: () => void;
 }
 
 /**
@@ -34,15 +36,15 @@ interface Props {
  * readiness gauge and its factors stacked on the right. Without, the
  * companion takes the full width on its own.
  */
-export function TodayBento({ avatar, readiness, isPremium }: Props) {
-  if (!readiness) return <AvatarCard avatar={avatar} style={{ marginTop: 16 }} />;
+export function TodayBento({ avatar, readiness, isPremium, onOpenCompanion }: Props) {
+  if (!readiness) return <AvatarCard avatar={avatar} onPress={onOpenCompanion} style={{ marginTop: 16 }} />;
 
   const meta = LEVEL_META[readiness.level];
 
   return (
     <View style={{ marginHorizontal: 16, marginTop: 16 }}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <AvatarCard avatar={avatar} variant="tile" style={{ flex: 1 }} />
+        <AvatarCard avatar={avatar} variant="tile" onPress={onOpenCompanion} style={{ flex: 1 }} />
 
         <View style={{ flex: 1, gap: 12 }}>
           <View style={[cell, { alignItems: 'center' }]}>

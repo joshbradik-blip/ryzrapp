@@ -11,7 +11,20 @@ import {
   dayKey,
   vitalityGainForWorkoutToday,
 } from '../lib/avatar';
+import {
+  DEFAULT_MOOD_RULES,
+  MilestoneProgress,
+  MoodHealthDay,
+  MoodResult,
+  MoodRules,
+  computeMood,
+  milestoneProgress,
+  parseMoodRules,
+} from '../lib/avatarMood';
 import { avatarImageUrl } from '../lib/avatarMedia';
+import { supabase } from '../lib/supabase';
+import { useProfileStore } from './profileStore';
+import { useWearablesStore } from './wearablesStore';
 import { buildWidgetSnapshot } from '../lib/avatarWidget';
 import { syncAvatarWidget } from '../lib/widgetSync';
 import { planBuddyReminders } from '../lib/buddyReminders';
@@ -49,6 +62,27 @@ interface AvatarStoreState {
   /** True between finishing onboarding and finishing the buddy setup step
    *  (home screen widget + reminders), which only new users are shown. */
   setupPending: boolean;
+  /** The name the user gave their companion; null means the character's own. */
+  name: string | null;
+  /** When the first-open pop-up was completed (character picked, maybe named). */
+  introSeenAt: string | null;
+  /** When the hatch was celebrated, so it plays exactly once. */
+  hatchedAt: string | null;
+  /** How many milestones have been celebrated; later ones play once each. */
+  seenMilestones: number;
+  /** Local day the wake-up moment was last shown. */
+  wakeSeenDay: string | null;
+  /** Last time the user said no to sharing sleep and recovery. */
+  healthPromptDeclinedAt: string | null;
+  /** `day:mood`, so the mood is logged for analytics once a day. */
+  moodLogged: string | null;
+  setName: (name: string | null) => void;
+  completeIntro: (seenMilestones: number) => void;
+  markHatched: () => void;
+  setSeenMilestones: (count: number) => void;
+  markWakeSeen: (day: string) => void;
+  declineHealthPrompt: () => void;
+  setMoodLogged: (key: string) => void;
   startSetup: () => void;
   finishSetup: () => void;
 
@@ -73,6 +107,23 @@ export const useAvatarStore = create<AvatarStoreState>()(
       character: DEFAULT_CHARACTER,
       slipsSince: null,
       setupPending: false,
+      name: null,
+      introSeenAt: null,
+      hatchedAt: null,
+      seenMilestones: 0,
+      wakeSeenDay: null,
+      healthPromptDeclinedAt: null,
+      moodLogged: null,
+      setName: (name) => {
+        const clean = (name ?? '').trim().replace(/\s+/g, ' ').slice(0, useMoodRules.getState().nameMaxLength);
+        set({ name: clean || null });
+      },
+      completeIntro: (seenMilestones) => set({ introSeenAt: new Date().toISOString(), seenMilestones }),
+      markHatched: () => set({ hatchedAt: new Date().toISOString() }),
+      setSeenMilestones: (count) => set({ seenMilestones: count }),
+      markWakeSeen: (day) => set({ wakeSeenDay: day }),
+      declineHealthPrompt: () => set({ healthPromptDeclinedAt: new Date().toISOString() }),
+      setMoodLogged: (key) => set({ moodLogged: key }),
       startSetup: () => set({ setupPending: true }),
       finishSetup: () => set({ setupPending: false }),
 
@@ -92,7 +143,11 @@ export const useAvatarStore = create<AvatarStoreState>()(
 
       setCharacter: (character: AvatarCharacterId) => set({ character }),
 
-      reset: () => set({ openDays: [], seenStage: 0, character: DEFAULT_CHARACTER, slipsSince: null, setupPending: false }),
+      reset: () => set({
+        openDays: [], seenStage: 0, character: DEFAULT_CHARACTER, slipsSince: null, setupPending: false,
+        name: null, introSeenAt: null, hatchedAt: null, seenMilestones: 0, wakeSeenDay: null,
+        healthPromptDeclinedAt: null, moodLogged: null,
+      }),
     }),
     {
       name: 'ryzr-avatar',
@@ -133,6 +188,39 @@ function workoutDaysFromHistory(): string[] {
   return [...new Set(sessions.map((s) => dayKey(new Date(s.started_at))))];
 }
 
+// ── Mood rules (remote, tunable) ───────────────────────────────────────────
+
+/** Every mood threshold, from `app_config.avatar_mood_rules` merged over the
+ *  compiled-in defaults, so they can change without an app release. The last
+ *  value fetched is cached; before any fetch the defaults apply. */
+export const useMoodRules = create<MoodRules>(() => ({ ...DEFAULT_MOOD_RULES }));
+
+const RULES_CACHE_KEY = 'avatar_mood_rules_v1';
+let rulesStarted = false;
+
+/** Call once at app start, next to `initFeatureFlags`. Never throws. */
+export function initMoodRules(): void {
+  if (rulesStarted) return;
+  rulesStarted = true;
+  AsyncStorage.getItem(RULES_CACHE_KEY)
+    .then((raw) => { if (raw) useMoodRules.setState(parseMoodRules(JSON.parse(raw))); })
+    .catch(() => {})
+    .finally(async () => {
+      try {
+        const { data, error } = await supabase
+          .from('app_config')
+          .select('value')
+          .eq('key', 'avatar_mood_rules')
+          .maybeSingle();
+        if (error || !data) return;
+        useMoodRules.setState(parseMoodRules(data.value));
+        AsyncStorage.setItem(RULES_CACHE_KEY, JSON.stringify(data.value)).catch(() => {});
+      } catch {
+        // Keep whatever we had.
+      }
+    });
+}
+
 export interface UseAvatarOptions {
   /** Counts today as a workout day even if history hasn't caught up yet.
    *  The post-workout screen needs this: it renders before `saveSession`
@@ -141,24 +229,85 @@ export interface UseAvatarOptions {
   assumeWorkoutToday?: boolean;
 }
 
+/** The creature, plus today's mood and what it has earned. */
+export interface CompanionState extends AvatarState {
+  /** What to call it: the user's name for it, or the character's. */
+  name: string;
+  /** Today's mood, why, and what to suggest. `mood`, `moodLine` and `glow`
+   *  above are taken from here. */
+  moodInfo: MoodResult;
+  /** Lifetime completed workouts: what milestones count. */
+  lifetimeWorkouts: number;
+  milestones: MilestoneProgress;
+}
+
+/** A session completed this recently is assumed to be the one the user just
+ *  finished, already back from the server. */
+const JUST_FINISHED_MS = 15 * 60 * 1000;
+
 /**
- * The creature's current state. Recomputed from the two day-key sets, so it
- * reacts to a finished workout as soon as history refreshes — no separate
- * mutation to keep in step.
+ * The creature's current state. Size is recomputed from the two day-key
+ * sets; mood from sessions, the weekly target and, with a wearable, last
+ * night. Both react as soon as history or health data refresh.
  */
-export function useAvatar(options: UseAvatarOptions = {}): AvatarState {
+export function useAvatar(options: UseAvatarOptions = {}): CompanionState {
   const openDays = useAvatarStore((s) => s.openDays);
   const character = useAvatarStore((s) => s.character);
   const slipsSince = useAvatarStore((s) => s.slipsSince);
+  const customName = useAvatarStore((s) => s.name);
   const sessions = useHistoryStore((s) => s.sessions);
+  const daysPerWeek = useProfileStore((s) => s.schedulePrefs?.days_per_week ?? null);
+  const connected = useWearablesStore((s) => s.connected.length > 0);
+  const healthHistory = useWearablesStore((s) => s.history);
+  const healthToday = useWearablesStore((s) => s.today);
+  const rules = useMoodRules();
 
   const assume = options.assumeWorkoutToday ?? false;
 
   return useMemo(() => {
     const workoutDays = [...new Set(sessions.map((s) => dayKey(new Date(s.started_at))))];
     if (assume) workoutDays.push(dayKey());
-    return computeAvatar({ openDays, workoutDays, character, historyStart: slipStart(sessions, slipsSince) });
-  }, [openDays, sessions, assume, character, slipsSince]);
+    const avatar = computeAvatar({ openDays, workoutDays, character, historyStart: slipStart(sessions, slipsSince) });
+
+    const done = sessions.filter((s) => !!s.completed_at);
+    const now = Date.now();
+    const alreadyIn = done.some((s) => now - new Date(s.completed_at!).getTime() < JUST_FINISHED_MS);
+    const moodSessions = done.map((s) => ({
+      completedAt: s.completed_at,
+      feltRating: s.felt_rating ?? null,
+      durationSeconds: s.duration_seconds ?? null,
+    }));
+    if (assume && !alreadyIn) moodSessions.push({ completedAt: new Date().toISOString(), feltRating: null, durationSeconds: null });
+
+    const health: MoodHealthDay[] = healthHistory.map((h) => ({
+      date: h.date, sleepMinutes: h.sleepMinutes, hrvMs: h.hrvMs, restingHr: h.restingHr,
+    }));
+    if (healthToday) {
+      const i = health.findIndex((h) => h.date === healthToday.date);
+      const row = { date: healthToday.date, sleepMinutes: healthToday.sleepMinutes, hrvMs: healthToday.hrvMs, restingHr: healthToday.restingHr };
+      if (i >= 0) health[i] = row; else health.push(row);
+    }
+
+    const moodInfo = computeMood({
+      sessions: moodSessions,
+      weeklyTarget: daysPerWeek,
+      wearableConnected: connected,
+      health,
+      rules,
+    });
+    const lifetimeWorkouts = moodSessions.length;
+
+    return {
+      ...avatar,
+      mood: moodInfo.mood,
+      moodLine: moodInfo.line,
+      glow: moodInfo.glow,
+      name: customName ?? avatar.character.name,
+      moodInfo,
+      lifetimeWorkouts,
+      milestones: milestoneProgress(lifetimeWorkouts, rules),
+    };
+  }, [openDays, sessions, assume, character, slipsSince, customName, daysPerWeek, connected, healthHistory, healthToday, rules]);
 }
 
 /** Vitality a workout finished right now would add. */
@@ -185,7 +334,7 @@ export function useBuddyReminders(): void {
     return days.length ? days[days.length - 1] : null;
   }, [sessions]);
 
-  const name = avatar.character.name;
+  const name = avatar.name;
   const slipTo = avatar.stage.index > 0 ? avatar.slipToName : null;
   const today = dayKey();
 
@@ -218,6 +367,8 @@ export function useAvatarWidgetSync(): void {
 
   useEffect(() => {
     if (!loaded || !hydrated) return;
-    syncAvatarWidget(buildWidgetSnapshot(avatar, lastWorkoutDay, avatarImageUrl));
+    // The widget shows the companion's own name where it shows the character's.
+    const named = { ...avatar, character: { ...avatar.character, name: avatar.name } };
+    syncAvatarWidget(buildWidgetSnapshot(named, lastWorkoutDay, avatarImageUrl));
   }, [avatar, lastWorkoutDay, loaded, hydrated]);
 }

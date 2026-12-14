@@ -88,8 +88,9 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
   // Captured once on mount: after `saveSession` lands, the gain would read as
   // 0 because today is already a workout day.
   const gain = useRef(pendingWorkoutGain()).current;
+  // Before its first workout the creature is an egg whatever its vitality.
   const stageBefore = useRef(
-    stageFor(Math.max(0, avatarAfter.vitality - gain)).index
+    avatarAfter.lifetimeWorkouts <= 1 ? 0 : stageFor(Math.max(0, avatarAfter.vitality - gain)).index
   ).current;
   const leveledUp = avatarAfter.stage.index > stageBefore;
 
@@ -287,10 +288,13 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
                 glow={1}
                 size={64}
                 crack={avatarAfter.stage.index === 0 ? avatarAfter.progressToNext : 0}
+                gear={avatarAfter.milestones.earned.map((m) => m.id)}
               />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '800' }}>
-                  {leveledUp ? `It grew into ${avatarAfter.stageName}!` : `${avatarAfter.stageName} fed`}
+                  {leveledUp
+                    ? stageBefore === 0 ? `${avatarAfter.name} hatched!` : `${avatarAfter.name} grew into ${avatarAfter.stageName}!`
+                    : `${avatarAfter.name} is fired up`}
                 </Text>
                 <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
                   +{gain} vitality from this session

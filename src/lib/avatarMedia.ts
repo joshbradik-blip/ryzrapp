@@ -83,3 +83,47 @@ export function avatarMediaAssets(
     )
   );
 }
+
+// Play-once moments, separate from the loops: a hatch clip (egg to
+// hatchling) and a grow-up clip for each later stage, per character — five
+// per character, 15 in all. Same square, same baked-in tile as the loops,
+// saved next to them:
+//
+//   companion/{clipFolder}/{character}-{from}-to-{to}.mp4
+//   e.g. companion/moonlit/brawler-egg-to-hatchling.mp4
+//
+// Each is optional: when one is missing the card shows its stage-up banner
+// alone, so they can be uploaded one at a time.
+export function avatarTransitionKey(
+  character: AvatarCharacterId,
+  from: AvatarStage['id'],
+  to: AvatarStage['id'],
+): string {
+  return `${character}-${from}-to-${to}`;
+}
+
+export function avatarTransitionUrl(
+  character: AvatarCharacterId,
+  from: AvatarStage['id'],
+  to: AvatarStage['id'],
+): string {
+  return `${SUPABASE_URL}/storage/v1/object/public/exercise-media/companion/${companionTile.clipFolder}/${avatarTransitionKey(character, from, to)}.mp4`;
+}
+
+// Milestone gear sits on top of the creature as transparent overlays on the
+// same square canvas as the stills. The creature's size and pose change with
+// the stage, so each overlay is drawn per stage:
+//
+//   companion/gear/{character}-{stage}-{gear}.png
+//   e.g. companion/gear/flow-cub-gear.png
+//
+// `gear` is a milestone id: gear (10 workouts), outfit (25), sport (50),
+// signature (100). Missing overlays draw nothing, so earned gear still shows
+// in the avatar sheet before its art exists.
+export function avatarGearUrl(
+  character: AvatarCharacterId,
+  stage: AvatarStage['id'],
+  gear: string,
+): string {
+  return `${SUPABASE_URL}/storage/v1/object/public/exercise-media/companion/gear/${character}-${stage}-${gear}.png`;
+}

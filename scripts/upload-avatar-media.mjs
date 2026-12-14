@@ -22,6 +22,12 @@
 // also take a looping clip, so 36 clips. `rest` is a still only — the
 // creature is asleep.
 //
+// Two optional families ride along (see src/lib/avatarMedia.ts):
+//   {character}-{from}-to-{to}     play-once stage clip (hatch / grow-up), 15,
+//                                  uploaded next to the loops in the clip folder
+//   {character}-{stage}-{gear}     milestone gear overlay still (gear, outfit,
+//                                  sport, signature), to companion/gear/
+//
 // Partial sets are expected: upload a character or a stage at a time. The app
 // resolves clip → still → procedural pet per key, so nothing breaks mid-upload
 // and no app release is needed.
@@ -54,11 +60,23 @@ const STAGES = ['egg', 'hatchling', 'cub', 'scrapper', 'beast', 'titan'];
 const EXPRESSIONS = ['fired', 'calm', 'rest'];
 const ANIMATED = new Set(['fired', 'calm']);
 
+const GEAR = ['gear', 'outfit', 'sport', 'signature'];
+
 const EXPECTED = new Map();
 for (const c of CHARACTERS)
   for (const s of STAGES)
     for (const e of EXPRESSIONS)
-      EXPECTED.set(`${c}-${s}-${e}`, { video: ANIMATED.has(e) });
+      EXPECTED.set(`${c}-${s}-${e}`, { image: true, video: ANIMATED.has(e) });
+// Play-once stage clips: a clip, never a still.
+for (const c of CHARACTERS)
+  for (let i = 1; i < STAGES.length; i++)
+    EXPECTED.set(`${c}-${STAGES[i - 1]}-to-${STAGES[i]}`, { image: false, video: true, moment: true });
+// Gear overlays: a still, never a clip.
+for (const c of CHARACTERS)
+  for (const s of STAGES)
+    for (const g of GEAR)
+      EXPECTED.set(`${c}-${s}-${g}`, { image: true, video: false, gear: true });
+const isCore = (k) => !EXPECTED.get(k).moment && !EXPECTED.get(k).gear;
 
 const TILE = JSON.parse(
   fs.readFileSync(new URL('../src/constants/companionTile.json', import.meta.url), 'utf8')
@@ -123,6 +141,16 @@ const bad = Object.keys(manifest).filter((k) => !EXPECTED.has(k));
 if (bad.length) {
   console.error(`Unknown key(s): ${bad.join(', ')}`);
   console.error(`Expected {character}-{stage}-{expression}: ${CHARACTERS.join('|')} / ${STAGES.join('|')} / ${EXPRESSIONS.join('|')}`);
+  console.error(`  or {character}-{stage}-to-{next stage} (a play-once clip), or {character}-{stage}-{${GEAR.join('|')}} (a gear still)`);
+  process.exit(1);
+}
+
+// A still on a play-once clip key would upload a file the app never asks for.
+const strayImage = Object.entries(manifest)
+  .filter(([k, m]) => m?.image && !EXPECTED.get(k).image)
+  .map(([k]) => k);
+if (strayImage.length) {
+  console.error(`These keys take a clip only, never a still: ${strayImage.join(', ')}`);
   process.exit(1);
 }
 
@@ -143,18 +171,24 @@ for (const [key, m] of Object.entries(manifest)) {
 
 const haveImage = new Set(jobs.filter((j) => j.kind === 'image').map((j) => j.key));
 const haveVideo = new Set(jobs.filter((j) => j.kind === 'video').map((j) => j.key));
-const wantVideo = [...EXPECTED].filter(([, v]) => v.video).map(([k]) => k);
+const coreKeys = [...EXPECTED.keys()].filter(isCore);
+const wantVideo = coreKeys.filter((k) => EXPECTED.get(k).video);
+const momentKeys = [...EXPECTED.keys()].filter((k) => EXPECTED.get(k).moment);
+const gearKeys = [...EXPECTED.keys()].filter((k) => EXPECTED.get(k).gear);
 
-console.log(`stills ${haveImage.size}/${EXPECTED.size} · clips ${haveVideo.size}/${wantVideo.length}`);
+console.log(`stills ${coreKeys.filter((k) => haveImage.has(k)).length}/${coreKeys.length} · clips ${wantVideo.filter((k) => haveVideo.has(k)).length}/${wantVideo.length}`);
+console.log(`stage clips ${momentKeys.filter((k) => haveVideo.has(k)).length}/${momentKeys.length} · gear overlays ${gearKeys.filter((k) => haveImage.has(k)).length}/${gearKeys.length} (both optional)`);
 for (const c of CHARACTERS) {
-  const mine = [...EXPECTED.keys()].filter((k) => k.startsWith(`${c}-`));
+  const mine = coreKeys.filter((k) => k.startsWith(`${c}-`));
   const got = mine.filter((k) => haveImage.has(k)).length;
   console.log(`  ${c.padEnd(8)} ${got}/${mine.length} stills`);
 }
-const missingStills = [...EXPECTED.keys()].filter((k) => !haveImage.has(k));
+const missingStills = coreKeys.filter((k) => !haveImage.has(k));
 const missingClips = wantVideo.filter((k) => !haveVideo.has(k));
 if (missingStills.length) console.log(`\nstills still to make (${missingStills.length}): ${missingStills.join(', ')}`);
 if (missingClips.length) console.log(`\nclips still to make (${missingClips.length}): ${missingClips.join(', ')}`);
+const missingMoments = momentKeys.filter((k) => !haveVideo.has(k));
+if (missingMoments.length) console.log(`\nstage clips still to make (${missingMoments.length}): ${missingMoments.join(', ')}`);
 
 // Local stills must be what the app needs: a 512x512 PNG with an alpha
 // channel. Anything else is almost certainly a raw download that skipped
@@ -211,6 +245,9 @@ if (!SUPABASE_URL || !KEY) {
   process.exit(1);
 }
 
+const prefixFor = (key, kind) =>
+  kind === 'video' ? CLIP_PREFIX : EXPECTED.get(key).gear ? 'companion/gear' : 'companion';
+
 let ok = 0;
 for (const { key, kind, url } of jobs) {
   const ext = kind === 'image' ? 'png' : 'mp4';
@@ -225,7 +262,7 @@ for (const { key, kind, url } of jobs) {
       body = fs.readFileSync(localPath(url));
     }
     const up = await fetch(
-      `${SUPABASE_URL}/storage/v1/object/exercise-media/${kind === 'image' ? 'companion' : CLIP_PREFIX}/${key}.${ext}`,
+      `${SUPABASE_URL}/storage/v1/object/exercise-media/${prefixFor(key, kind)}/${key}.${ext}`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${KEY}`, apikey: KEY, 'Content-Type': contentType, 'x-upsert': 'true' },
@@ -233,7 +270,7 @@ for (const { key, kind, url } of jobs) {
       }
     );
     if (up.ok) ok++;
-    console.log(`  ${up.ok ? 'OK ' : 'ERR'} ${kind === 'image' ? 'companion' : CLIP_PREFIX}/${key}.${ext}${up.ok ? '' : ' — ' + (await up.text())}`);
+    console.log(`  ${up.ok ? 'OK ' : 'ERR'} ${prefixFor(key, kind)}/${key}.${ext}${up.ok ? '' : ' — ' + (await up.text())}`);
   } catch (e) {
     console.error(`  ERROR ${key}.${ext}: ${e.message}`);
   }
