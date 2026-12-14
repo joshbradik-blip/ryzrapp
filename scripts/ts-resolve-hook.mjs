@@ -10,7 +10,9 @@ registerHooks({
     if (specifier.startsWith('.') && !/\.[mc]?[jt]sx?$/.test(specifier)) {
       const parent = context.parentURL ? fileURLToPath(context.parentURL) : process.cwd();
       const base = new URL(specifier, pathToFileURL(parent));
-      for (const candidate of [`${base.pathname}.ts`, `${base.pathname}/index.ts`]) {
+      // fileURLToPath, not .pathname: on Windows a pathname is "/C:/...".
+      const path = fileURLToPath(base);
+      for (const candidate of [`${path}.ts`, `${path}/index.ts`]) {
         if (existsSync(candidate)) {
           return { url: pathToFileURL(candidate).href, shortCircuit: true };
         }

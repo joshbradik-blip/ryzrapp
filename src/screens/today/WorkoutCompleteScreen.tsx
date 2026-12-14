@@ -36,6 +36,7 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
   const unit = profile?.weight_unit ?? 'kg';
   const totalVolume = activeSets.reduce((acc, s) => acc + s.reps * s.weight, 0);
   const totalSets = activeSets.length;
+  const totalTimedSeconds = activeSets.reduce((sum, set) => sum + (set.durationSeconds ?? 0), 0);
   const duration = activeSession?.started_at
     ? Math.round((Date.now() - new Date(activeSession.started_at).getTime()) / 60000)
     : 0;
@@ -204,6 +205,12 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
               </View>
             ))}
           </View>
+
+          {totalTimedSeconds > 0 && (
+            <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginBottom: 16 }}>
+              {`Timed work: ${Math.floor(totalTimedSeconds / 60)}:${String(totalTimedSeconds % 60).padStart(2, '0')} completed`}
+            </Text>
+          )}
 
           {/* PR cards */}
           {prs.length > 0 && (
