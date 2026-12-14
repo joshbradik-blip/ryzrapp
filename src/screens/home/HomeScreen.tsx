@@ -7,7 +7,7 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { MainTabParamList, TodayStackParamList } from '../../types';
-import { useProfileStore } from '../../store/profileStore';
+import { firstNameOf, useProfileStore } from '../../store/profileStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useHistoryStore } from '../../store/historyStore';
 import { useAuthStore } from '../../store/authStore';
@@ -56,7 +56,7 @@ export function HomeScreen() {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = profile?.name?.trim().split(' ')[0];
+  const firstName = firstNameOf(profile?.name);
 
   const openTab = (tab: keyof MainTabParamList) => {
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate(tab);

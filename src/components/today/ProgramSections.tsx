@@ -13,7 +13,7 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Colors } from '../../constants/theme';
+import { Colors, Fonts } from '../../constants/theme';
 import { fetchProgramCategories } from '../../lib/programs';
 import type { TodayStackParamList, WorkoutProgramCategory } from '../../types';
 import { ProgramCard } from './ProgramCard';
@@ -44,7 +44,7 @@ export function ProgramSections() {
   return (
     <>
       {categories.map((category) => (
-        <View key={category.title} style={{ paddingHorizontal: 24, marginTop: 20 }}>
+        <View key={category.title} style={{ paddingHorizontal: 16, marginTop: 20 }}>
           <View
             style={{
               flexDirection: 'row',
@@ -53,7 +53,7 @@ export function ProgramSections() {
               marginBottom: 12,
             }}
           >
-            <Text style={{ color: Colors.text, fontSize: 18, fontWeight: '800' }}>
+            <Text style={{ color: Colors.text, fontSize: 20, fontFamily: Fonts.black }}>
               {category.title}
             </Text>
 
@@ -65,7 +65,7 @@ export function ProgramSections() {
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
               >
-                <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: Colors.primary, fontSize: 13, fontFamily: Fonts.bold }}>
                   See all
                 </Text>
                 <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
@@ -78,8 +78,8 @@ export function ProgramSections() {
             showsHorizontalScrollIndicator={false}
             // Bleed to the screen edge so cards scroll past the gutter, matching
             // the "Coming up" row above.
-            style={{ marginHorizontal: -24 }}
-            contentContainerStyle={{ paddingHorizontal: 24 }}
+            style={{ marginHorizontal: -16 }}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
           >
             {category.programs.map((program) => (
               <ProgramCard

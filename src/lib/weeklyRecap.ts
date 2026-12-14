@@ -7,7 +7,7 @@ import { generateWeeklyRecap } from './anthropic';
 import { kgToDisplay, weightLabel } from './units';
 import { useHistoryStore } from '../store/historyStore';
 import { useWearablesStore } from '../store/wearablesStore';
-import { useProfileStore } from '../store/profileStore';
+import { firstNameOf, useProfileStore } from '../store/profileStore';
 
 const CACHE_KEY = 'ryzr-weekly-recap';
 const WEEK_MS = 7 * 86400000;
@@ -80,7 +80,7 @@ export async function getOrGenerateWeeklyRecap(): Promise<WeeklyRecap | null> {
   const stats = buildStatsBlock();
   if (!stats) return null;
 
-  const name = useProfileStore.getState().profile?.name ?? 'Athlete';
+  const name = firstNameOf(useProfileStore.getState().profile?.name) ?? 'Athlete';
   try {
     const text = await generateWeeklyRecap(name, stats);
     if (!text) return null;

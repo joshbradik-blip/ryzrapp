@@ -7,7 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHistoryStore } from '../store/historyStore';
 import { useWorkoutStore } from '../store/workoutStore';
-import { useProfileStore } from '../store/profileStore';
+import { firstNameOf, useProfileStore } from '../store/profileStore';
 import { strengthProgression, topExercisesBySets } from './historyMetrics';
 import { generateCoachNotice } from './anthropic';
 
@@ -131,7 +131,7 @@ export async function getOrGenerateCoachNotice(): Promise<string | null> {
   const notice = detectNotice();
   if (!notice) return null;
 
-  const name = useProfileStore.getState().profile?.name ?? 'Athlete';
+  const name = firstNameOf(useProfileStore.getState().profile?.name) ?? 'Athlete';
   try {
     const text = await generateCoachNotice(name, notice.fact);
     if (!text) return null;

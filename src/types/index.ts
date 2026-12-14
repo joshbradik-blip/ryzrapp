@@ -186,6 +186,7 @@ export type RootStackParamList = {
   Auth: undefined;
   ResetPassword: undefined;
   Onboarding: undefined;
+  BuddySetup: { from?: 'onboarding' | 'profile' } | undefined;
   // Params let a deep link (the home screen widget's ryzr://today) pick a tab.
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
@@ -217,6 +218,7 @@ export type MainTabParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  BuddySetup: { from?: 'onboarding' | 'profile' } | undefined;
   Wearables: undefined;
   Referral: undefined;
   // Shared with OnboardingStackParamList — same route names/param shapes so

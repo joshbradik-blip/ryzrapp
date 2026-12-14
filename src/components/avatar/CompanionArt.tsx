@@ -3,10 +3,11 @@ import { Animated, Image, View, ViewStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Video, ResizeMode } from 'expo-av';
 import { BorderRadius, Colors } from '../../constants/theme';
-import { AvatarMood, AvatarStage, expressionForMood } from '../../lib/avatar';
+import { AvatarMood, AvatarStage, dimForGlow, expressionForMood } from '../../lib/avatar';
 import type { AvatarCharacterId } from '../../lib/avatar';
 import { avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
 import { RyzrPet } from './RyzrPet';
+import { CompanionTileBackground } from './CompanionTileBackground';
 import { usePetMotion } from './usePetMotion';
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   /** 0..1 progress through the egg stage; only used by the procedural fallback. */
   crack?: number;
   animate?: boolean;
+  /** Corner radius of the tile. Defaults to `BorderRadius.md`. */
+  radius?: number;
   style?: ViewStyle;
 }
 
@@ -25,15 +28,18 @@ interface Props {
  * The companion as the user sees it, resolving clip -> still -> procedural
  * pet exactly as `ExerciseHero` does for exercise demos.
  *
- * Everything renders inside a fixed `companionTile` alcove. Looping clips
- * cannot carry transparency reliably across both platforms, so they bake that
- * colour as their background and the tile matches it; the transparent stills
- * and the procedural pet sit on the same colour, so all three resolutions
- * look like the same creature in the same place rather than three different
- * treatments.
+ * Everything renders inside a fixed moonlit alcove (`CompanionTileBackground`,
+ * from companionTile.json). Looping clips cannot carry transparency reliably
+ * across both platforms, so they bake that exact gradient in and the tile
+ * draws the same one; the transparent stills and the procedural pet sit on
+ * it too, so all three resolutions look like the same creature in the same
+ * place rather than three different treatments. The tile is always square:
+ * a clip is square, and a gradient stretched to another shape would no
+ * longer match the one baked into it.
  */
 export function CompanionArt({
-  character, stage, mood, glow, size = 96, crack = 0, animate = true, style,
+  character, stage, mood, glow, size = 96, crack = 0, animate = true,
+  radius = BorderRadius.md, style,
 }: Props) {
   const { scale, moving } = usePetMotion(glow, animate);
   const isFocused = useIsFocused();
@@ -57,7 +63,7 @@ export function CompanionArt({
   // the breathing — a looping video is the larger motion of the two.
   const videoOk = configured && !!videoUrl && failedVideo !== key && moving && isFocused;
 
-  const dim = (1 - Math.max(0, Math.min(1, glow))) * 0.55;
+  const dim = dimForGlow(glow);
 
   return (
     <View
@@ -65,7 +71,7 @@ export function CompanionArt({
         {
           width: size,
           height: size,
-          borderRadius: BorderRadius.md,
+          borderRadius: radius,
           overflow: 'hidden',
           backgroundColor: Colors.companionTile,
         },
@@ -75,6 +81,7 @@ export function CompanionArt({
       accessibilityRole="image"
       accessibilityLabel={`Your companion, ${stage.name}`}
     >
+      <CompanionTileBackground />
       {/* The breathing scale belongs to the creature, not to the tile. On the
           tile it scaled the alcove's background and rounded corners too, so
           the box pulsed rather than the animal. A clip is excluded entirely:

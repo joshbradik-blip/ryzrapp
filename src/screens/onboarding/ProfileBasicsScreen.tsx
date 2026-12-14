@@ -122,7 +122,7 @@ export function ProfileBasicsScreen({ navigation }: Props) {
       ? ((parseFloat(heightFt) || 0) * 12 + (parseFloat(heightIn) || 0)) * 2.54
       : parseFloat(heightCm);
     setProfile({
-      name: name.trim() || 'Athlete',
+      name: name,
       age: parseInt(age, 10),
       height_cm: parseFloat(finalHeightCm.toFixed(1)),
       weight_kg: parseFloat(weightKg.toFixed(1)),
@@ -161,6 +161,10 @@ export function ProfileBasicsScreen({ navigation }: Props) {
             onChangeText={setName}
             placeholder="First name"
             autoCapitalize="words"
+            // Without these hints Android autofill offers the account email here.
+            autoComplete="name-given"
+            textContentType="givenName"
+            autoCorrect={false}
           />
 
           <Input

@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, ViewStyle, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Gradients, BorderRadius } from '../../constants/theme';
+import { Colors, Gradients, BorderRadius, Fonts } from '../../constants/theme';
 
 interface Props {
   title: string;
@@ -20,6 +20,9 @@ export function GradientButton({ title, onPress, icon, disabled, loading, style 
       disabled={disabled || loading}
       activeOpacity={0.85}
       style={style}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
     >
       <LinearGradient
         colors={[...Gradients.primary]}
@@ -40,7 +43,7 @@ export function GradientButton({ title, onPress, icon, disabled, loading, style 
           <ActivityIndicator color={Colors.onPrimary} />
         ) : (
           <>
-            <Text style={{ color: Colors.onPrimary, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+            <Text style={{ color: Colors.onPrimary, fontSize: 17, fontFamily: Fonts.black }}>{title}</Text>
             {icon && <Ionicons name={icon} size={18} color={Colors.onPrimary} />}
           </>
         )}

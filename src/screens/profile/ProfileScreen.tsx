@@ -16,12 +16,12 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { ACTIVITIES } from '../../constants/activities';
-import { Colors } from '../../constants/theme';
-import { CompanionArt } from '../../components/avatar/CompanionArt';
+import { BorderRadius, Colors, Fonts } from '../../constants/theme';
+import { ProfileHero } from '../../components/avatar/ProfileHero';
 import { CompanionPicker } from '../../components/avatar/CompanionPicker';
 import { useAvatar } from '../../store/avatarStore';
 import { useAuthStore } from '../../store/authStore';
-import { useProfileStore } from '../../store/profileStore';
+import { cleanName, useProfileStore } from '../../store/profileStore';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useHistoryStore } from '../../store/historyStore';
@@ -29,6 +29,7 @@ import { useWearablesStore } from '../../store/wearablesStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useReviewStore } from '../../store/reviewStore';
 import { openStoreListing, emailFeedback } from '../../lib/review';
+import { askNotificationPermission } from '../../lib/notifications';
 import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
 import { PromoCodeRow } from '../../components/ui/PromoCodeRow';
 import { VoicePickerSheet } from '../../components/settings/VoicePickerSheet';
@@ -80,19 +81,22 @@ function SettingRow({
     <TouchableOpacity
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 14,
+        paddingVertical: 16,
         paddingHorizontal: 16,
+        minHeight: 56,
         gap: 14,
         borderBottomWidth: 1,
         borderBottomColor: Colors.border,
       }}
     >
-      <Ionicons name={icon} size={20} color={Colors.textSecondary} style={{ width: 24 }} />
-      <Text style={{ color: Colors.text, fontSize: 15, flex: 1, fontWeight: '500' }}>{label}</Text>
-      {value && <Text style={{ color: Colors.muted, fontSize: 14 }}>{value}</Text>}
+      <Ionicons name={icon} size={22} color={Colors.textSecondary} style={{ width: 26 }} />
+      <Text style={{ color: Colors.text, fontSize: 17, flex: 1, fontFamily: Fonts.medium }}>{label}</Text>
+      {value && <Text style={{ color: Colors.textSecondary, fontSize: 13, fontFamily: Fonts.mono, flexShrink: 1, textAlign: 'right' }}>{value.toUpperCase()}</Text>}
       {rightElement}
       {onPress && <Ionicons name="chevron-forward" size={16} color={Colors.muted} />}
     </TouchableOpacity>
@@ -101,7 +105,7 @@ function SettingRow({
 
 function SectionHeader({ title }: { title: string }) {
   return (
-    <Text style={{ color: Colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 8 }}>
+    <Text style={{ color: Colors.textSecondary, fontSize: 11, fontFamily: Fonts.monoBold, letterSpacing: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 8 }}>
       {title}
     </Text>
   );
@@ -116,6 +120,10 @@ export function ProfileScreen() {
   const { totalSessions, currentStreak, bestWeights, fetchHistory } = useHistoryStore();
   const avatar = useAvatar();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const buddyReminders = useSettingsStore((s) => s.buddyReminders);
+  const setBuddyReminders = useSettingsStore((s) => s.setBuddyReminders);
   const connectedWearables = useWearablesStore((s) => s.connected);
 
   const promptPremium = usePremiumPrompt();
@@ -345,117 +353,190 @@ export function ProfileScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
       <CompanionPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} avatar={avatar} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-        {/* Profile header */}
-        <View style={{ alignItems: 'center', padding: 32, paddingBottom: 24 }}>
-          {/* The companion stands in for the old initials circle — it is the
-              one thing on this screen that is uniquely the user's, and it is
-              earned rather than typed in. */}
-          <TouchableOpacity
-            onPress={() => setPickerOpen(true)}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={`${avatar.character.name}, ${avatar.stageName}. Change companion`}
-            style={{ alignItems: 'center' }}
-          >
-            <CompanionArt
-              character={avatar.character.id}
-              stage={avatar.stage}
-              mood={avatar.mood}
-              glow={avatar.glow}
-              size={132}
-              crack={avatar.stage.index === 0 ? avatar.progressToNext : 0}
+      <Modal visible={nameOpen} transparent animationType="fade" onRequestClose={() => setNameOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: '#000000CC', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: Colors.surface, borderRadius: BorderRadius.xl, padding: 20, borderWidth: 1, borderColor: Colors.border }}>
+            <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 24 }}>Your name</Text>
+            <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 16, lineHeight: 22, marginTop: 6 }}>
+              This is what RYZR and your coach call you.
+            </Text>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="First name"
+              placeholderTextColor={Colors.muted}
+              autoFocus
+              autoCapitalize="words"
+              autoComplete="name-given"
+              textContentType="givenName"
+              autoCorrect={false}
+              returnKeyType="done"
+              accessibilityLabel="Your name"
+              style={{
+                marginTop: 16,
+                minHeight: 56,
+                borderRadius: BorderRadius.lg,
+                borderWidth: 1,
+                borderColor: Colors.border,
+                backgroundColor: Colors.surface2,
+                color: Colors.text,
+                fontFamily: Fonts.medium,
+                fontSize: 20,
+                paddingHorizontal: 14,
+              }}
             />
-            {/* The tap target is easy to miss on an image alone, so the line
-                below it carries the affordance. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 }}>
-              <Text style={{ color: Colors.primary, fontSize: 12, fontWeight: '800' }}>
-                {avatar.character.name.toUpperCase()}
+            {nameDraft.includes('@') && (
+              <Text style={{ color: Colors.danger, fontFamily: Fonts.medium, fontSize: 16, marginTop: 8 }}>
+                That looks like an email address. Please type your name.
               </Text>
-              <Ionicons name="swap-horizontal" size={13} color={Colors.primary} />
+            )}
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
+              <TouchableOpacity
+                onPress={() => setNameOpen(false)}
+                accessibilityRole="button"
+                style={{ flex: 1, minHeight: 52, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 17 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (nameDraft.includes('@')) return;
+                  setProfile({ name: nameDraft });
+                  setNameOpen(false);
+                }}
+                accessibilityRole="button"
+                style={{ flex: 1, minHeight: 52, borderRadius: BorderRadius.lg, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.black, fontSize: 17 }}>Save</Text>
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
-          <Text style={{ color: Colors.text, fontSize: 22, fontWeight: '900', marginTop: 6 }}>{profile?.name ?? 'Athlete'}</Text>
-          <Text style={{ color: Colors.muted, fontSize: 13, fontWeight: '600', marginTop: 3 }}>
-            {avatar.stageName} · {avatar.vitality} vitality
-          </Text>
-          {isPremium && (
-            <View style={{
-              marginTop: 8, paddingHorizontal: 14, paddingVertical: 4,
-              backgroundColor: Colors.primary + '22', borderRadius: 12,
-              borderWidth: 1, borderColor: Colors.primary,
-            }}>
-              <Text style={{ color: Colors.primary, fontSize: 12, fontWeight: '800' }}>PREMIUM</Text>
-            </View>
-          )}
-          <View style={{ flexDirection: 'row', gap: 24, marginTop: 20 }}>
-            {[{ value: String(totalSessions), label: 'Sessions' }, { value: String(currentStreak), label: 'Streak' }, { value: String(recentPRs), label: 'PRs' }].map((s) => (
-              <View key={s.label} style={{ alignItems: 'center' }}>
-                <Text style={{ color: Colors.primary, fontSize: 22, fontWeight: '900' }}>{s.value}</Text>
-                <Text style={{ color: Colors.muted, fontSize: 12 }}>{s.label}</Text>
-              </View>
-            ))}
           </View>
         </View>
+      </Modal>
+      <ScrollView contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        <ProfileHero
+          avatar={avatar}
+          name={cleanName(profile?.name) ?? 'Add your name'}
+          isPremium={isPremium}
+          onSwitch={() => setPickerOpen(true)}
+        />
 
-        {/* Regenerate plan */}
-        <View style={{ marginHorizontal: 16, marginBottom: 8 }}>
+        {/* Stats */}
+        <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16, marginTop: 12 }}>
+          {[{ value: String(totalSessions), label: 'SESSIONS' }, { value: String(currentStreak), label: 'STREAK' }, { value: String(recentPRs), label: 'PRS' }].map((st) => (
+            <View
+              key={st.label}
+              style={{ flex: 1, backgroundColor: Colors.surface, borderRadius: BorderRadius.lg + 2, borderWidth: 1, borderColor: Colors.border, padding: 12 }}
+            >
+              <Text style={{ color: Colors.text, fontFamily: Fonts.black, fontSize: 30, lineHeight: 34 }}>{st.value}</Text>
+              <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 11 }}>{st.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Regenerate plan — ember for Premium (it is the action), plain and
+            locked for free users. */}
+        <View style={{ marginHorizontal: 16, marginTop: 12 }}>
           <TouchableOpacity
             onPress={handleRegenerate}
             disabled={regenerating}
+            activeOpacity={0.85}
+            accessibilityRole="button"
             style={{
-              backgroundColor: isPremium ? Colors.primary + '22' : Colors.surface2,
-              borderRadius: 14,
-              padding: 18,
+              backgroundColor: isPremium ? Colors.primary : Colors.surface,
+              borderRadius: BorderRadius.lg + 2,
+              minHeight: 60,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 14,
-              borderWidth: 1,
-              borderColor: isPremium ? Colors.primary : Colors.border,
+              borderWidth: isPremium ? 0 : 1,
+              borderColor: Colors.border,
             }}
           >
-            <Ionicons name={isPremium ? 'hardware-chip-outline' : 'lock-closed-outline'} size={26} color={isPremium ? Colors.primary : Colors.muted} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: isPremium ? Colors.primary : Colors.text, fontWeight: '800', fontSize: 15 }}>
-                {regenerating ? 'Regenerating...' : 'Regenerate My Plan'}
+              <Text style={{ color: isPremium ? Colors.onPrimary : Colors.text, fontFamily: Fonts.black, fontSize: 17 }}>
+                {regenerating ? 'Regenerating…' : 'Regenerate my plan'}
               </Text>
-              <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
-                {isPremium ? 'Build a fresh AI plan with your current data' : 'Premium feature'}
+              <Text style={{ color: isPremium ? Colors.onPrimary : Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 13, marginTop: 2, opacity: isPremium ? 0.8 : 1 }}>
+                {isPremium ? 'A fresh AI plan from your current data' : 'Premium feature'}
               </Text>
             </View>
-            {!isPremium && <Text style={{ color: Colors.primary, fontSize: 14, fontWeight: '700' }}>Upgrade</Text>}
+            {isPremium
+              ? <Ionicons name="refresh" size={20} color={Colors.onPrimary} />
+              : <Text style={{ color: Colors.primary, fontFamily: Fonts.bold, fontSize: 14 }}>Upgrade</Text>}
           </TouchableOpacity>
         </View>
 
         {/* Refer a friend */}
-        <View style={{ marginHorizontal: 16, marginBottom: 8 }}>
+        <View style={{ marginHorizontal: 16, marginTop: 12 }}>
           <TouchableOpacity
             onPress={() => navigation.navigate('Referral')}
+            accessibilityRole="button"
             style={{
               backgroundColor: Colors.surface,
-              borderRadius: 14,
-              padding: 18,
+              borderRadius: BorderRadius.lg + 2,
+              minHeight: 56,
+              paddingHorizontal: 16,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 14,
+              gap: 12,
               borderWidth: 1,
               borderColor: Colors.border,
             }}
           >
-            <Ionicons name="gift-outline" size={26} color={Colors.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: Colors.text, fontWeight: '800', fontSize: 15 }}>Refer a friend</Text>
-              <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
-                Give a month, get a month of RYZR Pro
-              </Text>
-            </View>
+            <Ionicons name="gift-outline" size={20} color={Colors.ice} />
+            <Text style={{ color: Colors.text, fontFamily: Fonts.medium, fontSize: 15, flex: 1 }}>Refer a friend</Text>
+            <Text style={{ color: Colors.ice, fontFamily: Fonts.monoBold, fontSize: 12 }}>+1 MONTH</Text>
             <Ionicons name="chevron-forward" size={16} color={Colors.muted} />
           </TouchableOpacity>
         </View>
 
+        {/* The buddy: everything about it in one place, in plain words. */}
+        <SectionHeader title="YOUR BUDDY" />
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+          <SettingRow icon="paw-outline" label="Choose your buddy" value={avatar.character.name} onPress={() => setPickerOpen(true)} />
+          <SettingRow
+            icon="phone-portrait-outline"
+            label={`Add ${avatar.character.name} to home screen`}
+            onPress={() => navigation.navigate('BuddySetup', { from: 'profile' })}
+          />
+          <SettingRow
+            icon="notifications-outline"
+            label="Reminders from your buddy"
+            rightElement={
+              <Switch
+                value={buddyReminders}
+                onValueChange={async (on) => {
+                  setBuddyReminders(on);
+                  if (on && !(await askNotificationPermission())) {
+                    Alert.alert(
+                      'Notifications are off',
+                      "To get reminders, turn on notifications for RYZR in your phone's Settings app.",
+                    );
+                  }
+                }}
+                trackColor={{ true: Colors.primary, false: Colors.surface3 }}
+                thumbColor={Colors.text}
+                accessibilityLabel="Reminders from your buddy"
+              />
+            }
+          />
+        </View>
+
         {/* Profile settings */}
         <SectionHeader title="MY PROFILE" />
-        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+          <SettingRow
+            icon="person-outline"
+            label="Your name"
+            value={cleanName(profile?.name) ?? 'Add'}
+            onPress={() => {
+              setNameDraft(cleanName(profile?.name) ?? '');
+              setNameOpen(true);
+            }}
+          />
           <SettingRow icon="body-outline" label="Body stats" value={profile?.weight_kg ? `${kgToDisplay(profile.weight_kg, profile.weight_unit ?? 'kg')} ${weightLabel(profile.weight_unit ?? 'kg')}` : '—'} onPress={openStatsModal} />
           <SettingRow icon="medical-outline" label="Injuries & limitations" value={`${injuries.length} noted`} onPress={openInjuriesModal} />
           <SettingRow
@@ -488,7 +569,7 @@ export function ProfileScreen() {
 
         {/* Devices */}
         <SectionHeader title="DEVICES" />
-        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
           <SettingRow
             icon="watch-outline"
             label="Wearables"
@@ -499,7 +580,7 @@ export function ProfileScreen() {
 
         {/* App preferences */}
         <SectionHeader title="PREFERENCES" />
-        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
           <SettingRow
             icon="resize-outline"
             label="Units"
@@ -563,14 +644,14 @@ export function ProfileScreen() {
 
         {/* Support */}
         <SectionHeader title="SUPPORT" />
-        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
           <SettingRow icon="star-outline" label="Rate RYZR" onPress={handleRate} />
           <SettingRow icon="mail-outline" label="Send feedback" onPress={emailFeedback} />
         </View>
 
         {/* Account */}
         <SectionHeader title="ACCOUNT" />
-        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
+        <View style={{ backgroundColor: Colors.surface, marginHorizontal: 16, borderRadius: BorderRadius.lg + 2, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border }}>
           {/* TODO: Export my data — hidden for App Store review, not yet implemented */}
           {/* TODO: Change password — hidden for App Store review, not yet implemented */}
           {/* Free users can redeem a code any time, not only from a paywall. */}

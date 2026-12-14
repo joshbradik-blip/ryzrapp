@@ -16,8 +16,11 @@ import {
   VITALITY_PER_OPEN_DAY,
   VITALITY_PER_WORKOUT_DAY,
   dayKey,
+  dimForGlow,
+  DIM_STRENGTH,
 } from './avatar';
-import { avatarAssetKey, avatarMediaAssets } from './avatarMedia';
+import { avatarAssetKey, avatarMediaAssets, avatarImageUrl, avatarVideoUrl } from './avatarMedia';
+import companionTile from '../constants/companionTile.json';
 
 // Helper: n consecutive day keys ending on `end` (inclusive).
 function daysUpTo(end: string, n: number): string[] {
@@ -75,21 +78,58 @@ test('a workout day counts as an open day even if the visit was never recorded',
 
 // --- the rule that matters most -------------------------------------------
 
-test('vitality never decreases, however long the user is away', () => {
-  const trained = daysUpTo('2026-01-10', 20); // 20 workout days, long ago
-  const near = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-10' });
-  const far = computeAvatar({ openDays: trained, workoutDays: trained, today: '2027-01-10' });
-  assert.equal(far.vitality, near.vitality, 'a year away must not cost vitality');
-  assert.equal(far.stage.id, near.stage.id, 'a year away must not cost a stage');
-});
-
-test('absence dims the creature instead of shrinking it', () => {
+test('a couple of missed days only tire it: no vitality lost', () => {
   const trained = daysUpTo('2026-01-10', 20);
   const near = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-10' });
-  const far = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-03-10' });
-  assert.equal(far.mood, 'cold');
-  assert.ok(far.glow < near.glow, 'time away should lower glow');
-  assert.ok(far.glow > 0, 'glow should never reach zero — the creature is dim, not dead');
+  const tired = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-13' });
+  assert.equal(tired.vitality, near.vitality);
+  assert.equal(tired.stage.id, near.stage.id);
+  assert.equal(tired.mood, 'sleepy');
+  assert.ok(tired.glow < near.glow, 'time away should lower glow');
+});
+
+test('13 days away keeps the stage; the 14th day slips it back one', () => {
+  const trained = daysUpTo('2026-01-10', 20); // 160 vitality: Beast
+  const before = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-23' });
+  assert.equal(before.stage.id, 'beast');
+  assert.equal(before.slipsInDays, 1);
+  assert.equal(before.slipToName, 'Scrapper');
+  const after = computeAvatar({ openDays: trained, workoutDays: trained, today: '2026-01-24' });
+  assert.equal(after.stage.id, 'scrapper');
+  assert.equal(after.vitality, 80, 'it drops to the start of the stage below');
+  assert.equal(after.lastSlipDay, '2026-01-24');
+  assert.equal(after.slipsInDays, 14, 'the next slip is two more weeks away');
+});
+
+test('every further two weeks costs another stage, down to an empty egg', () => {
+  const trained = daysUpTo('2026-01-10', 20);
+  const at = (days: number) =>
+    computeAvatar({ openDays: trained, workoutDays: trained, today: shift('2026-01-10', days) });
+  assert.equal(at(28).stage.id, 'cub');
+  assert.equal(at(42).stage.id, 'hatchling');
+  assert.equal(at(56).stage.id, 'egg');
+  assert.equal(at(70).vitality, 0);
+  assert.equal(at(365).vitality, 0, 'never below zero');
+  assert.equal(at(365).slipsInDays, null, 'nothing left to lose');
+  assert.ok(at(365).glow > 0, 'glow should never reach zero — the creature is dim, not dead');
+});
+
+test('a workout on the 14th day prevents the slip', () => {
+  const trained = daysUpTo('2026-01-10', 20);
+  const back = shift('2026-01-10', 14);
+  const a = computeAvatar({ openDays: trained, workoutDays: [...trained, back], today: back });
+  assert.equal(a.stage.id, 'beast');
+  assert.equal(a.lastSlipDay, null);
+});
+
+test('days before a truncated history never cause a slip', () => {
+  const opens = daysUpTo('2026-03-01', 60);
+  const workouts = daysUpTo('2026-03-01', 5);
+  const full = computeAvatar({ openDays: opens, workoutDays: workouts, today: '2026-03-01' });
+  const trunc = computeAvatar({ openDays: opens, workoutDays: workouts, today: '2026-03-01', historyStart: workouts[0] });
+  assert.ok(full.lastSlipDay !== null, 'with complete history the empty weeks do slip');
+  assert.equal(trunc.lastSlipDay, null);
+  assert.ok(trunc.vitality > full.vitality);
 });
 
 test('one workout restores full glow after a long absence', () => {
@@ -110,7 +150,7 @@ test('mood steps down with days since the last workout', () => {
   assert.equal(moodFor(0), 'fired_up');
   assert.equal(moodFor(1), 'happy');
   assert.equal(moodFor(2), 'content');
-  assert.equal(moodFor(3), 'content');
+  assert.equal(moodFor(3), 'sleepy');
   assert.equal(moodFor(4), 'sleepy');
   assert.equal(moodFor(6), 'sleepy');
   assert.equal(moodFor(7), 'cold');
@@ -126,7 +166,7 @@ test('opening the app daily cannot keep the creature bright without training', (
 });
 
 test('glow is monotonic down the mood ladder', () => {
-  const order = [0, 1, 2, 4, 7];
+  const order = [0, 1, 2, 3, 7];
   const glows = order.map((d) =>
     computeAvatar({ openDays: [], workoutDays: [TODAY], today: shift(TODAY, d) }).glow
   );
@@ -345,4 +385,29 @@ test('the upload script\'s lists have not drifted from the model', () => {
   assert.deepEqual(arrayNamed('EXPRESSIONS').filter((e) => isAnimated(e as never)).sort(),
     [...ANIMATED_EXPRESSIONS].sort());
   assert.deepEqual(arrayNamed('ANIMATED').sort(), [...ANIMATED_EXPRESSIONS].sort());
+});
+
+test('clips are read from the tile\'s own folder, stills from the shared one', () => {
+  // Clips bake the tile in. An app on the moonlit tile must never fetch a
+  // black-tile clip, and old apps must keep theirs — hence the folder.
+  const video = avatarVideoUrl('flow', 'cub', 'calm')!;
+  assert.match(video, new RegExp(`/companion/${companionTile.clipFolder}/flow-cub-calm\\.mp4$`));
+  assert.match(avatarImageUrl('flow', 'cub', 'calm'), /\/companion\/flow-cub-calm\.png$/);
+  assert.equal(avatarVideoUrl('flow', 'cub', 'rest'), null);
+});
+
+test('the tile gradient reaches the farthest corner, so no clip corner is clamped', () => {
+  const [cx, cy] = companionTile.center;
+  const farthest = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.hypot(x - cx, y - cy)));
+  assert.ok(Math.abs(companionTile.radius - farthest) < 0.002, `radius ${companionTile.radius} vs ${farthest}`);
+  assert.equal(companionTile.stops[0][0], 0);
+  assert.equal(companionTile.stops[companionTile.stops.length - 1][0], 1);
+});
+
+test('the mood dim is light enough that a cold creature stays visible', () => {
+  assert.equal(dimForGlow(1), 0);
+  assert.equal(dimForGlow(0), DIM_STRENGTH);
+  assert.ok(DIM_STRENGTH <= 0.3, 'a darker overlay sinks the dark art into its tile');
+  assert.equal(dimForGlow(2), 0);
+  assert.equal(dimForGlow(-1), DIM_STRENGTH);
 });

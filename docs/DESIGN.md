@@ -48,7 +48,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - Profile tab: settings, regenerate plan, sign out
 
 ## Design language
-- **Dark mode first** — background `#0A0A0A`, surface `#1A1A1A`
-- **Accent**: electric green `#00FF88`
-- **Typography**: system font, big numbers (32px+) for in-workout readability
+- **Night Track** — deep navy: background `#0B0F1A`, surface `#141A2A` (see `CLAUDE.md` for the full language)
+- **Accent**: ember orange `#FF6B22` to act, ice blue `#7CC4FF` for information
+- **Typography**: Archivo + JetBrains Mono, big numbers (32px+) for in-workout readability
 - Minimum touch targets: 44px

@@ -1,6 +1,6 @@
 {
   "name": "ryzrapp",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -19,13 +19,15 @@
     "funnels": "node ./scripts/funnels.mjs",
     "postinstall": "patch-package",
     "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts",
-    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts ./src/lib/avatarWidget.test.ts"
+    "test:avatar": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/avatar.test.ts ./src/lib/avatarWidget.test.ts ./src/lib/buddyReminders.test.ts"
   },
   "bin": {
     "ryzr": "./scripts/cli.mjs"
   },
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",
+    "@expo-google-fonts/archivo": "^0.4.2",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@kingstinct/react-native-healthkit": "^14.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",

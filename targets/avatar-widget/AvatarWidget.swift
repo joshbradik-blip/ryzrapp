@@ -19,6 +19,8 @@ private let appGroup = "group.com.ryzr.app"
 private let snapshotKey = "ryzr.avatarWidget"
 private let snapshotVersion = 1
 private let tapURL = URL(string: "ryzr://today")!
+/// `DIM_STRENGTH` in src/lib/avatar.ts.
+private let dimStrength = 0.25
 
 // MARK: - Snapshot
 
@@ -202,8 +204,8 @@ private struct CreatureView: View {
       } else {
         Image("WidgetPreview").resizable().scaledToFit()
       }
-      // Same overlay CompanionArt uses: (1 - glow) * 0.55 of the background.
-      Color("DimOverlay").opacity((1 - min(1, max(0, glow))) * 0.55)
+      // Same overlay CompanionArt uses: `dimForGlow` in avatar.ts.
+      Color("DimOverlay").opacity((1 - min(1, max(0, glow))) * dimStrength)
     }
   }
 }
@@ -226,8 +228,25 @@ struct AvatarWidgetView: View {
         empty
       }
     }
-    .containerBackground(for: .widget) { Color("CompanionTile") }
+    .containerBackground(for: .widget) { tile }
     .widgetURL(tapURL)
+  }
+
+  /// The moonlit companion tile (src/constants/companionTile.json): a cool
+  /// spotlight from above, centred on the creature. Stops and centre mirror
+  /// the app's; the radius is in points because widgets have fixed sizes.
+  private var tile: some View {
+    let center = family == .systemMedium ? UnitPoint(x: 0.22, y: 0.34) : UnitPoint(x: 0.5, y: 0.34)
+    return RadialGradient(
+      gradient: Gradient(stops: [
+        .init(color: Color("TileLight"), location: 0),
+        .init(color: Color("TileMid"), location: 0.48),
+        .init(color: Color("TileEdge"), location: 1),
+      ]),
+      center: center,
+      startRadius: 0,
+      endRadius: 135
+    )
   }
 
   private func medium(_ snap: AvatarSnapshot, _ rung: MoodRung) -> some View {
@@ -236,12 +255,12 @@ struct AvatarWidgetView: View {
         .frame(width: 128, height: 128)
       VStack(alignment: .leading, spacing: 3) {
         Text(snap.characterName.uppercased())
-          .font(.system(size: 11, weight: .bold))
+          .font(.system(size: 11, weight: .bold, design: .monospaced))
           .tracking(1.2)
-          .foregroundStyle(Color("Ember"))
+          .foregroundStyle(Color("TextSecondary"))
         Text(snap.stageName)
-          .font(.system(size: 20, weight: .heavy))
-          .foregroundStyle(.white)
+          .font(.system(size: 20, weight: .black))
+          .foregroundStyle(Color("TextPrimary"))
           .lineLimit(1)
           .minimumScaleFactor(0.8)
         Text(rung.line)

@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserProfile, Injury, SchedulePrefs, Goal } from '../types';
 import { useWorkoutStore } from './workoutStore';
+import { useAvatarStore } from './avatarStore';
 import { FULL_GYM_PLAN } from '../constants/plans/fullGymPlan';
 import { BODYWEIGHT_PLAN } from '../constants/plans/bodyweightPlan';
 
@@ -31,6 +32,24 @@ interface ProfileState {
   reset: () => void;
 }
 
+/**
+ * A name fit to greet someone with, or null. Phone autofill readily drops an
+ * email address into the first text box on a screen, which is how greetings
+ * came to read "Good morning, someone@gmail.com". Anything with an @ is
+ * refused, as is the old "Athlete" placeholder, so callers fall back to a
+ * greeting without a name instead.
+ */
+export function cleanName(raw: string | null | undefined): string | null {
+  const name = (raw ?? '').trim().replace(/\s+/g, ' ');
+  if (!name || name.includes('@') || name.toLowerCase() === 'athlete') return null;
+  return name.slice(0, 40);
+}
+
+/** First word of a clean name, for "Good evening, Josh". */
+export function firstNameOf(raw: string | null | undefined): string | null {
+  return cleanName(raw)?.split(' ')[0] ?? null;
+}
+
 const DEFAULT_PROFILE: UserProfile = {
   id: '',
   name: '',
@@ -57,7 +76,11 @@ export const useProfileStore = create<ProfileState>()(
 
       setProfile: (data) =>
         set((s) => ({
-          profile: { ...(s.profile ?? DEFAULT_PROFILE), ...data },
+          profile: {
+            ...(s.profile ?? DEFAULT_PROFILE),
+            ...data,
+            ...(data.name !== undefined ? { name: cleanName(data.name) ?? '' } : {}),
+          },
         })),
 
       setInjuries: (injuries) => set({ injuries }),
@@ -72,12 +95,16 @@ export const useProfileStore = create<ProfileState>()(
 
       setOnboardingStep: (step) => set({ onboardingStep: step }),
 
-      completeOnboarding: () =>
+      completeOnboarding: () => {
+        // A first-time finish (not a premium re-run of the questionnaire)
+        // goes on to the buddy setup step before the app.
+        if (!get().profile?.onboarding_complete) useAvatarStore.getState().startSetup();
         set((s) => ({
           profile: s.profile
             ? { ...s.profile, onboarding_complete: true }
             : null,
-        })),
+        }));
+      },
 
       applyStaticPlan: (planType, userId) => {
         const plan = planType === 'full_gym' ? FULL_GYM_PLAN : BODYWEIGHT_PLAN;
@@ -105,6 +132,11 @@ export const useProfileStore = create<ProfileState>()(
     {
       name: 'ryzr-profile',
       storage: createJSONStorage(() => AsyncStorage),
+      // Clears a name saved before cleanName existed (an email address).
+      onRehydrateStorage: () => (state) => {
+        const name = state?.profile?.name;
+        if (name && !cleanName(name)) state?.setProfile({ name: '' });
+      },
     }
   )
 );

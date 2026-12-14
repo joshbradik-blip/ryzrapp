@@ -10,7 +10,15 @@ import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { Colors } from './src/constants/theme';
+import { View } from 'react-native';
+import { useFonts } from 'expo-font';
+import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
+import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
+import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
+import { Archivo_900Black } from '@expo-google-fonts/archivo/900Black';
+import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
+import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
+import { Colors, Fonts } from './src/constants/theme';
 
 export default function App() {
   React.useEffect(() => {
@@ -22,6 +30,22 @@ export default function App() {
     // Feeds the companion's vitality. Idempotent per calendar day.
     useAvatarStore.getState().recordOpen();
   }, []);
+
+  // Per-weight imports so only the six faces we use are bundled, not all
+  // eighteen of each family. Font files ship in the JS bundle, so this works
+  // over OTA. On a load error we render anyway: an unknown fontFamily falls
+  // back to the system font, which beats a blank app.
+  const [fontsLoaded, fontError] = useFonts({
+    Archivo_400Regular,
+    Archivo_500Medium,
+    Archivo_700Bold,
+    Archivo_900Black,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_700Bold,
+  });
+  if (!fontsLoaded && !fontError) {
+    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
@@ -38,10 +62,10 @@ export default function App() {
             notification: Colors.primary,
           },
           fonts: {
-            regular: { fontFamily: 'System', fontWeight: '400' },
-            medium: { fontFamily: 'System', fontWeight: '500' },
-            bold: { fontFamily: 'System', fontWeight: '700' },
-            heavy: { fontFamily: 'System', fontWeight: '900' },
+            regular: { fontFamily: Fonts.regular, fontWeight: 'normal' },
+            medium: { fontFamily: Fonts.medium, fontWeight: 'normal' },
+            bold: { fontFamily: Fonts.bold, fontWeight: 'normal' },
+            heavy: { fontFamily: Fonts.black, fontWeight: 'normal' },
           },
         }}
       >

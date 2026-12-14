@@ -14,7 +14,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TodayStackParamList } from '../../types';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
-import { useProfileStore } from '../../store/profileStore';
+import { firstNameOf, useProfileStore } from '../../store/profileStore';
 import { useHistoryStore } from '../../store/historyStore';
 import { useAuthStore } from '../../store/authStore';
 import { useWearablesStore } from '../../store/wearablesStore';
@@ -102,7 +102,7 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
         };
       });
       loadChallenges(inputs, {
-        name: useProfileStore.getState().profile?.name ?? 'Athlete',
+        name: firstNameOf(useProfileStore.getState().profile?.name) ?? 'Athlete',
         unit: u,
         readiness: useWearablesStore.getState().readiness,
       });

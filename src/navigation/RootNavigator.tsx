@@ -5,7 +5,7 @@ import { AuthNavigator } from './AuthNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import { useAuthStore } from '../store/authStore';
-import { useProfileStore } from '../store/profileStore';
+import { cleanName, useProfileStore } from '../store/profileStore';
 import { useIntroStore } from '../store/introStore';
 import { useSubscriptionStore } from '../store/subscriptionStore';
 import { supabase } from '../lib/supabase';
@@ -14,6 +14,8 @@ import { View, ActivityIndicator, Linking } from 'react-native';
 import { Colors } from '../constants/theme';
 import * as SecureStore from 'expo-secure-store';
 import IntroScreen from '../screens/intro/IntroScreen';
+import { BuddySetupScreen } from '../screens/onboarding/BuddySetupScreen';
+import { useAvatarStore } from '../store/avatarStore';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -23,6 +25,7 @@ export function RootNavigator() {
   const { profile } = useProfileStore();
   const { seen: introSeen, initSeen } = useIntroStore();
   const { initialize } = useSubscriptionStore();
+  const setupPending = useAvatarStore((s) => s.setupPending);
 
   useEffect(() => {
     Promise.all([
@@ -85,6 +88,15 @@ export function RootNavigator() {
     }
   }, [session?.user?.id]);
 
+  // A missing or junk name (an email autofilled into the name box) falls back
+  // to the name given at sign-up, kept in the auth user's metadata.
+  const metaName = session?.user?.user_metadata?.name as string | undefined;
+  useEffect(() => {
+    if (!profile || cleanName(profile.name)) return;
+    const fallback = cleanName(metaName);
+    if (fallback) useProfileStore.getState().setProfile({ name: fallback });
+  }, [profile?.name, metaName]);
+
   if (!initialized || introSeen === null) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
@@ -105,6 +117,8 @@ export function RootNavigator() {
         <Stack.Screen name="Auth" component={AuthNavigator} />
       ) : showOnboarding ? (
         <Stack.Screen name="Onboarding" component={OnboardingNavigator} />
+      ) : setupPending ? (
+        <Stack.Screen name="BuddySetup" component={BuddySetupScreen} />
       ) : (
         <Stack.Screen name="Main" component={MainTabNavigator} />
       )}

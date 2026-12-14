@@ -20,7 +20,8 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - All screens live in `src/screens/<tab>/ScreenName.tsx`
 - All navigation types in `src/types/index.ts`
 - Color tokens in `src/constants/theme.ts` — always use `Colors.*`/`Gradients.*`, never hardcode hex values
-- Shared UI primitives in `src/components/ui/`: `GradientButton` (primary CTAs), `StatTile`, `SectionLabel` (ember uppercase headers). Compose these on new screens for consistency.
+- Shared UI primitives in `src/components/ui/`: `GradientButton` (primary CTAs), `StatTile`, `SectionLabel` (small monospaced uppercase labels), `TabIcon` (the custom tab glyphs). Compose these on new screens for consistency.
+- Fonts: `Fonts.*` in `theme.ts` — Archivo (regular/medium/bold/black) for words and numbers, JetBrains Mono for data labels. Loaded in `App.tsx` from per-weight `@expo-google-fonts/*` imports (ships over OTA). Each weight is its own family: use `fontFamily: Fonts.black`, never `fontWeight` with a custom font (Android cannot synthesise weights).
 - Exercise library in `src/constants/exercises.ts` — 30 exercises, add more here
 - Exercise demo art: in the public Supabase `exercise-media` bucket, resolved by convention — looping clip `exercise-media/{id}.mp4` → still `exercise-media/{id}.png` → branded fallback (see `src/lib/exerciseMedia.ts` + `ExerciseHero`). All optional; missing media degrades gracefully. Generation prompts in `docs/exercise-image-prompts.md`.
 - Never hardcode API keys — use `process.env.EXPO_PUBLIC_*` and `.env` (see `.env.example`)
@@ -49,11 +50,11 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 
 ## Companion avatar
 - A creature on the Today tab and Profile hero that grows with consistency: +2 vitality per distinct day the app is opened, +8 per distinct day with a logged workout, across six stages (Flow's names: Ember Egg → Hatchling → Ember Cub → Scrapper → Beast → Titan). Free for everyone.
-- **Vitality never decreases.** Time away dims the creature (colour, flame, pace, closed eyes) via a `glow` value and never shrinks it or takes a stage back. Mood reads workout recency only — opening the app must not keep it bright. Both rules are pinned by `npm run test:avatar`.
+- **A few missed days tire it; two full weeks cost a stage.** Time away dims the creature (closed eyes, slower) via a `glow` value, tired from 3 days. On the 14th day without a workout (and every 14 after) it slips to the start of the stage below, never below an empty egg; vitality is replayed day by day in `computeAvatar`. The rule starts per install (`slipsSince`), so old breaks don't count. Mood reads workout recency only — opening the app must not keep it bright. Pinned by `npm run test:avatar`. Companion reminders (`src/lib/buddyReminders.ts`) fire after a missed day, max one a day, toggle in Profile.
 - Model is pure TS in `src/lib/avatar.ts` (no RN imports, like `pose`/`usageCost`). `src/store/avatarStore.ts` owns only the open-day keys in AsyncStorage; workout days are derived from `historyStore` so the creature can't drift from real training history. Local-only — no table, no migration, ships via OTA.
-- Three characters to choose from — Brawler / Runner / Flow (`CHARACTERS` in `avatar.ts`, default `flow`), picked in `CompanionPicker` from the Profile hero. **Cosmetic only**: same thresholds, same maths, only the six stage names differ, so switching keeps all progress. Read the stage name from `avatar.stageName`, never `STAGES[i].name`.
+- Three characters to choose from — Brawler / Runner / Flow (`CHARACTERS` in `avatar.ts`, default `flow`), picked on the welcome screen (`IntroScreen`, before sign-up) and in Profile (`CompanionPicker`, shared `CharacterChoices`). New users finish onboarding on `BuddySetupScreen` (add widget — one tap on Android via `requestPinWidget`, numbered steps on iPhone, where apps can't add widgets — then reminders); Profile → Your buddy reopens it. **Cosmetic only**: same thresholds, same maths, only the six stage names differ, so switching keeps all progress. Read the stage name from `avatar.stageName`, never `STAGES[i].name`.
 - Art: 54 stills + 36 clips (3 characters × 6 stages × 3 expressions — `fired`/`calm`/`rest`; `calm` and `fired` also get a loop, `rest` is a still because the creature is asleep) in the public Supabase `exercise-media` bucket as `companion/{character}-{stage}-{expression}.{png|mp4}`, resolved by convention in `src/lib/avatarMedia.ts`. `CompanionArt` resolves clip → still → procedural pet per asset, so every file is optional and a 404 on one key never condemns another. Generated art goes through `scripts/normalise-avatar-media.py` first (strips the background to real alpha, trims, rescales to the stage's fill %, centres on a square canvas — so framing and aspect ratio need not be prompt-perfect). Prompts, composition recipe and QA: `docs/avatar-image-prompts.md`; upload via `scripts/avatar-media.json` + `node scripts/upload-avatar-media.mjs` (`--check` validates keys and reports coverage first).
-- Everything renders in a fixed tile painted `Colors.companionTile` (`#0E0E0E`), and that colour is a contract with the art: **stills must be transparent PNGs** (they sit over the tile under a dim overlay) but **clips must be opaque with `#0E0E0E` baked in**, because cross-platform alpha video isn't reliable. Changing `companionTile` means regenerating all 36 clips.
+- Everything renders in a fixed **square moonlit tile** (a slate radial spotlight, `CompanionTileBackground`), specified once in `src/constants/companionTile.json`, and that gradient is a contract with the art: **stills must be transparent PNGs** (they sit over the tile under a dim overlay) but **clips must be opaque with the tile baked in**, because cross-platform alpha video isn't reliable. Clips are generated on flat `#0E0E0E`, then `scripts/rebake-avatar-clips.py` bakes the tile in; they live at `companion/{clipFolder}/{key}.mp4` (`moonlit`) so older app versions keep their black-tile clips at `companion/`. Changing the gradient means bumping `clipFolder`, re-running the rebake and re-uploading (the uploader refuses clips whose corner isn't the current tile).
 - Fallback is procedural `react-native-svg` in `src/components/avatar/RyzrPet.tsx`. Its gradient ids must stay unique per instance (`useId`) — SVG ids are document-global and a shared id makes every pet render in the first one's colours. It draws the Flow shape for all three characters, so generate Flow's art first. Full notes: `docs/avatar.md`
 - Home screen widget (iOS small+medium, Android 2x2+4x2), free, tap opens `ryzr://today`. The app writes a snapshot (`src/lib/avatarWidget.ts`: stills + last workout day + the mood ladder) so the widget dims on its own while the app is closed; stills only, never clips. iOS is SwiftUI in `targets/avatar-widget/` (`@bacons/apple-targets`, App Group `group.com.ryzr.app`), Android is `src/widgets/` (`react-native-android-widget`). Native: needs a new build, not OTA. Full notes: `docs/avatar-widget.md`
 
@@ -69,8 +70,8 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 
 ## Current state
 - All screens built and wired up
-- Auth flow: Welcome → Sign Up / Login
-- Onboarding: 5-step flow → AI plan generation → Main tabs
+- Auth flow: companion welcome (meet the buddies, pick one) → Sign Up / Login
+- Onboarding: 5-step flow → AI plan generation → buddy setup (widget + reminders, first time only) → Main tabs
 - Today tab: streak badge, companion avatar card, recovery-readiness card (wearable HRV/RHR/sleep → `src/lib/readiness.ts`), injury-risk card (`src/lib/injuryRisk.ts`), workout card, real stat tiles, session tracking, rest timer, form coach, AI coach chat with voice input/output (`CoachChatSheet.tsx`)
 - Progress tab: training volume card, muscle-group heatmap, calendar heatmap, strength chart, PRs, body weight
 - Store tab: Premium subscription cards + Amazon gear storefront
@@ -78,7 +79,8 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - (Social removed in 1.0.8 — to be rebuilt once the user base grows)
 
 ## Design language
-- **Dark mode first** — background `#0A0A0A`, surface `#1A1A1A`
-- **Accent**: ember orange `#FF6B22` (gradients via `Gradients.primary`/`Gradients.ember`)
-- **Typography**: system font, big numbers (32px+) for in-workout readability
+- **Night Track** — deep navy: background `#0B0F1A`, surface `#141A2A`, borders `#2A3550`
+- **Accent**: ember orange `#FF6B22` for the one thing to act on (gradients via `Gradients.primary`/`Gradients.ember`); ice blue `Colors.ice` (`#7CC4FF`) for information (coach, links) — never a CTA
+- **Typography**: Archivo Black for headings and big numbers (32px+ in-workout), JetBrains Mono for data labels ("SAT 13.12 · WK01 D03", "3×12")
+- **Layout**: Today and Profile use rounded bento cells (radius 24) on navy; Today's session card is the single solid-ember block
 - Minimum touch targets: 44px

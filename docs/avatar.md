@@ -8,20 +8,36 @@ three climb the same ladder.
 
 Free for everyone — it is a retention feature, not a premium one.
 
-## The two rules
+## The rules
 
-**Vitality never goes down.** It is summed from history every time it is read:
-there is no decay term and no subtraction anywhere in `src/lib/avatar.ts`. A
-user who disappears for three months comes back to exactly the creature they
-left. Shrinking it was considered and rejected — losing weeks of visible
-progress is one of the fastest ways to turn a retention feature into an
-uninstall.
+**A couple of missed days only tire it.** Days since the last *workout* set a
+mood, and the mood sets a `glow` from 1 down to 0.28: content at 2 days,
+tired (eyes closed) from 3, cold from 7. A dim creature closes its eyes and
+breathes more slowly. One workout restores it to full.
 
-**Absence shows in mood, not size.** Days since the last *workout* set a mood,
-and the mood sets a `glow` from 1 down to 0.28. A dim creature loses its ember
-colour towards ash, shrinks its tail flame, closes its eyes and breathes more
-slowly. One workout restores it to full. All of the urgency of decay, none of
-the loss.
+**Two full weeks away cost a stage**, like real fitness. On the 14th day
+without a workout, and every 14 days after that, it slips back to the start of
+the stage below (`SLIP_AFTER_DAYS`). It never goes below an empty egg, and a
+workout on the 14th day prevents the slip. Vitality is replayed from history
+day by day in `computeAvatar`, so it is still fully derived: nothing is
+stored that could drift. (Until December 2026 vitality never went down; the
+product owner chose real stakes after seeing the app.)
+
+The slip is never a surprise:
+- From 3 days away the companion card counts down ("Slips back to Hatchling
+  in 4 days"), and after a slip it says what happened once.
+- Companion reminders (`src/lib/buddyReminders.ts`, scheduled by
+  `useBuddyReminders`) fire at 6pm only after a missed day, at most one a day,
+  wording that follows the mood and the countdown, ending on the slip day.
+  On a day a reminder covers, the generic streak nudge is skipped. Off switch:
+  Profile → Your buddy → Reminders from your buddy.
+- The rule only applies from the day an install first runs a version that
+  has it (`slipsSince` in `avatarStore`), so nobody loses a stage for a break
+  taken before it existed. A truncated history (the 500-row fetch limit) can
+  also never cause a slip before its oldest loaded row.
+
+Known gap: the home screen widget dims on its own but does not shrink while
+the app stays closed; it shows the lower stage the next time the app opens.
 
 Mood deliberately reads workout recency and **not** app opens. Opening the app
 is cheap; if it fed the mood, someone could keep a bright, happy creature
@@ -140,21 +156,50 @@ framing do not have to be fought for in the prompt. Upload with
 
 ### The tile, and why stills and clips disagree about transparency
 
-Everything renders inside a fixed alcove painted `Colors.companionTile`
-(`#0E0E0E`). That colour exists for exactly one reason:
+Everything renders inside a fixed square alcove: the **moonlit tile**, a cool
+radial spotlight from above (slate `#5B6C8E` → `#2E3850` → `#161B28`), drawn
+by `CompanionTileBackground`. The creature is charcoal; on the original flat
+`#0E0E0E` tile it disappeared, so the tile is lit and blue to put light and a
+complementary colour behind it.
+
+The gradient is specified once, in `src/constants/companionTile.json`, and
+read by the app (`CompanionTile` in `theme.ts`), by
+`scripts/rebake-avatar-clips.py` and by the uploader. The two widgets copy
+it by hand (Swift and RemoteViews cannot read JSON).
 
 - **Stills must be transparent.** They are drawn over the tile and the dim
   overlay sits on top of them.
-- **Clips must be opaque, with `#0E0E0E` baked in.** Cross-platform alpha
+- **Clips must be opaque, with the tile baked in.** Cross-platform alpha
   video is not reliable — iOS wants HEVC-with-alpha, Android VP9-in-WebM — so
   clips do not attempt it. An opaque clip whose background matches the tile
-  disappears into it.
+  disappears into it, which is also why the tile is always square: a clip is
+  square, and a gradient stretched to another shape would not match it.
 
-The alcove is what lets those two live together: the clip, the transparent
-still and the procedural pet all sit on one colour, so swapping between them
-mid-session (Reduce Motion toggled, the tab blurred) is invisible. Change
-`companionTile` and all 36 clips need regenerating — it is a published
-contract with the art, not a theme token to taste.
+Clips are **generated on flat `#0E0E0E`** (what video models do reliably)
+and then re-baked onto the tile:
+
+```bash
+python3 scripts/rebake-avatar-clips.py --download -o rebaked
+node scripts/upload-avatar-media.mjs --dir rebaked --check
+node scripts/upload-avatar-media.mjs --dir rebaked
+```
+
+The rebake flood-fills the old background in from the edges, clears enclosed
+gaps (between legs, inside a curled tail) at a much stricter tolerance so the
+creature's own dark crevices survive, and un-mixes the anti-aliased outline.
+About 18s a clip.
+
+Re-baked clips live in their own folder, `companion/{clipFolder}/` (now
+`moonlit`), while stills stay at `companion/`. App versions from before the
+moonlit tile keep reading the black-tile clips at the top level, so an update
+to the art never paints a slate square into an old app's black tile. Change
+the gradient and you bump `clipFolder`, re-run the rebake and upload; the
+uploader refuses a local clip whose corner is not the current tile.
+
+The alcove is what lets clip, still and procedural pet live together: all
+three sit on the same tile, so swapping between them mid-session (Reduce
+Motion toggled, the tab blurred) is invisible. It is a published contract
+with the art, not a theme token to taste.
 
 Two more things `CompanionArt` is careful about:
 

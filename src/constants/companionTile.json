@@ -1,0 +1,11 @@
+{
+  "_comment": "The companion's moonlit tile. One spec, read by src/constants/theme.ts (the app), scripts/rebake-avatar-clips.py (bakes it into the clips) and copied by hand into the two widgets. Clips carry this gradient baked in, so changing it means re-running the rebake script and bumping `clipFolder`. See docs/avatar.md.",
+  "clipFolder": "moonlit",
+  "center": [0.5, 0.34],
+  "radius": 0.828,
+  "stops": [
+    [0, "#5B6C8E"],
+    [0.48, "#2E3850"],
+    [1, "#161B28"]
+  ]
+}
