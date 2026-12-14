@@ -68,13 +68,13 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       const [sessRes, setsRes] = await Promise.all([
         supabase
           .from('workout_sessions')
-          .select('id, workout_name, started_at, completed_at, total_volume_kg')
+          .select('id, workout_name, started_at, completed_at, total_volume_kg, felt_rating, duration_seconds')
           .eq('user_id', userId)
           .order('started_at', { ascending: false })
           .limit(500),
         supabase
           .from('session_sets')
-          .select('session_id, exercise_id, exercise_name, set_number, reps, weight_kg, created_at')
+          .select('session_id, exercise_id, exercise_name, set_number, reps, weight_kg, duration_seconds, created_at')
           .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(2000),

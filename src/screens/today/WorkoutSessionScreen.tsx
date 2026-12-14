@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useIsFocused } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TodayStackParamList } from '../../types';
 import { useWorkoutStore } from '../../store/workoutStore';
@@ -23,6 +24,10 @@ import { kgToDisplay, displayToKg, WeightUnit } from '../../lib/units';
 import { scheduleRestOverNotification, cancelNotification } from '../../lib/notifications';
 import { Button } from '../../components/ui/Button';
 import { GradientButton } from '../../components/ui/GradientButton';
+import { ExerciseHero } from '../../components/workout/ExerciseHero';
+import { HoldTimer } from '../../components/workout/HoldTimer';
+import { exerciseHeroMedia } from '../../lib/exerciseMedia';
+import { exerciseLogMode, isStaticHold, timedExerciseSeconds } from '../../lib/timedExercise';
 import { Colors } from '../../constants/theme';
 import { haptic } from '../../lib/feedback';
 import { supportsFormCoach } from '../../lib/pose/coverage';
@@ -31,6 +36,7 @@ import { useFormCoachEnabled } from '../../lib/featureFlags';
 type Props = NativeStackScreenProps<TodayStackParamList, 'WorkoutSession'>;
 
 interface LoggedSet {
+  durationSeconds?: number;
   weightKg: number;
   reps: number;
 }
@@ -42,6 +48,7 @@ function fmtWeight(kg: number, unit: WeightUnit): string {
 
 export function WorkoutSessionScreen({ navigation, route }: Props) {
   const formCoachEnabled = useFormCoachEnabled();
+  const isFocused = useIsFocused();
   const { workoutId } = route.params;
   const { workouts, todayWorkout, programWorkout, startSession, logSet, nextExercise, currentExerciseIndex, completeSession, exerciseChallenges, challengesLoading, loadChallenges } = useWorkoutStore();
   const { isPremium } = useSubscriptionStore();
@@ -88,7 +95,8 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
       if (!hist.loaded && userId) await hist.fetchHistory(userId);
       const fresh = useHistoryStore.getState();
       const u = useProfileStore.getState().profile?.weight_unit ?? 'lbs';
-      const inputs: ChallengeInput[] = workout.exercises.map((we) => {
+      const weighted = workout.exercises.filter((we) => exerciseLogMode(we.exercise, we.target_reps) === 'weighted');
+      const inputs: ChallengeInput[] = weighted.map((we) => {
         const id = we.exercise.id;
         const ls = fresh.lastSessionPerf[id];
         const b = fresh.bestWeights[id];
@@ -141,34 +149,50 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
   }
 
   const unit: WeightUnit = profile?.weight_unit ?? 'lbs';
-  const exId = currentExercise.exercise.id;
+  const exercise = currentExercise.exercise;
+  const exId = exercise.id;
   const logged = completedSets[currentExercise.id] ?? [];
   const completedCount = logged.length;
+  // A stretch or hold never asks for a weight: holds get a timer, other
+  // mobility work gets a rep count only.
+  const logMode = exerciseLogMode(exercise, currentExercise.target_reps);
+  const isTimed = logMode === 'timed';
+  const holdTarget = isTimed ? timedExerciseSeconds(exId, currentExercise.target_reps) : null;
+  const effortLabel = isTimed ? (isStaticHold(exId) || /stretch/i.test(exercise.name) ? 'Hold' : 'Interval') : 'Set';
+  const fmtLogged = (s: LoggedSet, withUnit = false) =>
+    s.durationSeconds
+      ? `${s.durationSeconds}s`
+      : logMode === 'reps'
+        ? `${s.reps} reps`
+        : `${fmtWeight(s.weightKg, unit)}${withUnit ? ` ${unit} ` : ''}×${withUnit ? ' ' : ''}${s.reps}`;
 
   const last = lastSets[exId];
   const best = bestWeights[exId];
   const enteredKg = displayToKg(parseFloat(weight) || 0, unit);
-  const prDeltaKg = best && enteredKg > best.weight_kg ? enteredKg - best.weight_kg : 0;
+  const prDeltaKg = logMode === 'weighted' && best && enteredKg > best.weight_kg ? enteredKg - best.weight_kg : 0;
 
   const lastSession = lastSessionPerf[exId];
   const recallText = lastSession && lastSession.sets.length > 0
-    ? lastSession.sets.map((s) => `${fmtWeight(s.weight_kg, unit)}×${s.reps}`).join(', ')
+    ? lastSession.sets.map((s) => fmtLogged({ weightKg: s.weight_kg, reps: s.reps, durationSeconds: s.duration_seconds ?? undefined })).join(', ')
     : null;
-  const challengeText = exerciseChallenges[exId];
+  const challengeText = logMode === 'weighted' ? exerciseChallenges[exId] : undefined;
 
-  const handleLogSet = () => {
-    if (!reps) return;
+  const handleLogSet = (durationSeconds?: number) => {
+    if (isTimed ? !(durationSeconds && durationSeconds > 0) : !(parseInt(reps, 10) > 0)) return;
+    if (completedCount >= currentExercise.target_sets) return;
     haptic.impact('medium');
-    const weightKg = displayToKg(parseFloat(weight) || 0, unit);
+    const weightKg = logMode === 'weighted' ? displayToKg(parseFloat(weight) || 0, unit) : 0;
+    const loggedReps = isTimed ? 0 : parseInt(reps, 10);
     logSet({
       workoutExerciseId: currentExercise.id,
       setNumber: setIndex + 1,
-      reps: parseInt(reps, 10),
-      weight: parseFloat(weight) || 0,
+      reps: loggedReps,
+      weight: logMode === 'weighted' ? parseFloat(weight) || 0 : 0,
+      durationSeconds: isTimed ? durationSeconds : undefined,
     });
 
     const key = currentExercise.id;
-    const newSets = [...(completedSets[key] ?? []), { weightKg, reps: parseInt(reps, 10) }];
+    const newSets = [...(completedSets[key] ?? []), { weightKg, reps: loggedReps, durationSeconds: isTimed ? durationSeconds : undefined }];
     setCompletedSets((prev) => ({ ...prev, [key]: newSets }));
 
     const restSecs = currentExercise.rest_seconds || 90;
@@ -209,8 +233,8 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
       return;
     }
     Alert.alert(
-      'Skip remaining sets?',
-      `You still have ${remaining} set${remaining === 1 ? '' : 's'} left of ${currentExercise.exercise.name}. Move on to the next exercise?`,
+      `Skip remaining ${effortLabel.toLowerCase()}s?`,
+      `You still have ${remaining} ${effortLabel.toLowerCase()}${remaining === 1 ? '' : 's'} left of ${currentExercise.exercise.name}. Move on to the next exercise?`,
       [
         { text: 'Stay', style: 'cancel' },
         { text: 'Skip', style: 'destructive', onPress: handleNextExercise },
@@ -263,20 +287,37 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
               workoutId,
               workoutExerciseId: currentExercise.id,
             })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            accessibilityRole="button"
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}
           >
-            <Ionicons name="play-circle-outline" size={15} color={Colors.primary} />
-            <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: '700' }}>Demo</Text>
+            <Ionicons name="information-circle-outline" size={15} color={Colors.primary} />
+            <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: '700' }}>Details</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={{ color: Colors.text, fontSize: 28, fontWeight: '900', marginBottom: 4 }}>
           {currentExercise.exercise.name}
         </Text>
-        <Text style={{ color: Colors.textSecondary, fontSize: 16, marginBottom: 20 }}>
-          {currentExercise.target_sets} sets × {currentExercise.target_reps}
-          {currentExercise.target_rpe > 0 ? ` · RPE ${currentExercise.target_rpe}` : ''}
+        <Text style={{ color: Colors.textSecondary, fontSize: 16, marginBottom: 12 }}>
+          {currentExercise.target_sets} {effortLabel.toLowerCase()}s × {isTimed ? `${holdTarget}s` : currentExercise.target_reps}
+          {logMode === 'weighted' && currentExercise.target_rpe > 0 ? ` · RPE ${currentExercise.target_rpe}` : ''}
         </Text>
+
+        {/* The demo plays right here, above the logger, so nobody has to
+            leave the set to see how the movement goes. Keyed by exercise so
+            a new movement never inherits the last one's failed-media state. */}
+        <View style={{ borderRadius: 14, overflow: 'hidden', marginBottom: 16 }}>
+          <ExerciseHero
+            key={`${currentExercise.id}:${exId}`}
+            name={exercise.name}
+            {...exerciseHeroMedia(exercise)}
+            muscles={exercise.muscles_primary}
+            cues={[...exercise.setup_cues, ...exercise.execution_cues]}
+            height={200}
+            fit="contain"
+            active={isFocused}
+          />
+        </View>
 
         {/* COACH card */}
         {isPremium ? (
@@ -331,7 +372,7 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
                 }}
               >
                 <Text style={{ color: done ? Colors.primary : isCurrent ? Colors.text : Colors.muted, fontSize: 12, fontWeight: '700' }}>
-                  {done ? `${fmtWeight(done.weightKg, unit)}×${done.reps}` : `SET ${i + 1}`}
+                  {done ? fmtLogged(done) : `${effortLabel.toUpperCase()} ${i + 1}`}
                 </Text>
                 {done && <Ionicons name="checkmark" size={12} color={Colors.primary} />}
               </View>
@@ -339,9 +380,49 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
           })}
         </View>
 
+        {/* Inline rest bar */}
+        {restActive && (
+          <View style={{ backgroundColor: Colors.surface, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ionicons name="hourglass-outline" size={20} color={Colors.primary} />
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                <Text style={{ color: Colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>REST</Text>
+                <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: '800' }}>{restClock}</Text>
+              </View>
+              <View style={{ height: 4, backgroundColor: Colors.surface3, borderRadius: 2 }}>
+                <View style={{ height: 4, width: `${restPct * 100}%`, backgroundColor: Colors.primary, borderRadius: 2 }} />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TouchableOpacity onPress={() => { restEndRef.current -= 15000; setRestRemaining((r) => Math.max(0, r - 15)); }} style={restBtn}>
+                <Text style={restBtnText}>−15</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setRestActive(false); clearRestNotification(); if (timerRef.current) clearInterval(timerRef.current); }} style={restBtn}>
+                <Text style={restBtnText}>Skip</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { restEndRef.current += 15000; setRestRemaining((r) => r + 15); }} style={restBtn}>
+                <Text style={restBtnText}>+15</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {isTimed ? (
+          completedCount < currentExercise.target_sets && (
+            <HoldTimer
+              key={`${currentExercise.id}:${completedCount}`}
+              target={holdTarget!}
+              isHold={effortLabel === 'Hold'}
+              disabled={false}
+              onComplete={handleLogSet}
+            />
+          )
+        ) : (
+        <>
         {/* Big-number stage */}
         <View style={{ backgroundColor: Colors.surface, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 16, marginBottom: 16 }}>
           <View style={{ flexDirection: 'row' }}>
+            {logMode === 'weighted' && (<>
             {/* Weight column */}
             <View style={{ flex: 1, alignItems: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -389,6 +470,7 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
 
             {/* Divider */}
             <View style={{ width: 1, backgroundColor: Colors.border, marginHorizontal: 6 }} />
+            </>)}
 
             {/* Reps column */}
             <View style={{ flex: 1, alignItems: 'center' }}>
@@ -416,35 +498,10 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Inline rest bar */}
-        {restActive && (
-          <View style={{ backgroundColor: Colors.surface, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Ionicons name="hourglass-outline" size={20} color={Colors.primary} />
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                <Text style={{ color: Colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>REST</Text>
-                <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: '800' }}>{restClock}</Text>
-              </View>
-              <View style={{ height: 4, backgroundColor: Colors.surface3, borderRadius: 2 }}>
-                <View style={{ height: 4, width: `${restPct * 100}%`, backgroundColor: Colors.primary, borderRadius: 2 }} />
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <TouchableOpacity onPress={() => { restEndRef.current -= 15000; setRestRemaining((r) => Math.max(0, r - 15)); }} style={restBtn}>
-                <Text style={restBtnText}>−15</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => { setRestActive(false); clearRestNotification(); if (timerRef.current) clearInterval(timerRef.current); }} style={restBtn}>
-                <Text style={restBtnText}>Skip</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => { restEndRef.current += 15000; setRestRemaining((r) => r + 15); }} style={restBtn}>
-                <Text style={restBtnText}>+15</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
         {/* Log set */}
-        <GradientButton title="Log Set" icon="flash" onPress={handleLogSet} disabled={!reps} style={{ marginBottom: prDeltaKg > 0 ? 8 : 12 }} />
+        <GradientButton title="Log Set" icon="flash" onPress={() => handleLogSet()} disabled={!(parseInt(reps, 10) > 0)} style={{ marginBottom: prDeltaKg > 0 ? 8 : 12 }} />
+        </>
+        )}
         {prDeltaKg > 0 && (
           <Text style={{ color: Colors.primary, fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: 12 }}>
             🔥 {fmtWeight(prDeltaKg, unit)} {unit} over your best — PR pace
@@ -456,8 +513,8 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
           <View style={{ gap: 6, marginBottom: 12 }}>
             {logged.map((s, i) => (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.surface, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, opacity: 0.7 }}>
-                <Text style={{ color: Colors.textSecondary, fontSize: 13, fontWeight: '600' }}>Set {i + 1}</Text>
-                <Text style={{ color: Colors.text, fontSize: 14 }}>{fmtWeight(s.weightKg, unit)} {unit} × {s.reps}</Text>
+                <Text style={{ color: Colors.textSecondary, fontSize: 13, fontWeight: '600' }}>{effortLabel} {i + 1}</Text>
+                <Text style={{ color: Colors.text, fontSize: 14 }}>{fmtLogged(s, true)}</Text>
                 <Ionicons name="checkmark-circle" size={16} color={Colors.primary} />
               </View>
             ))}

@@ -81,14 +81,68 @@ Tuned against a user who opens the app daily and trains four times a week —
 Someone who only ever opens the app earns 14 a week and takes over a month to
 reach Cub. That gap between showing up and training is the point.
 
-| Mood | Days since workout | Glow |
+The egg only hatches on the **first workout**: opening the app earns
+vitality, but `computeAvatar` keeps a user with no workouts at stage 0.
+
+## Moods (`src/lib/avatarMood.ts`)
+
+Six moods plus a **recovering** variant (`sleepy` art at glow 0.7 with a
+"resting, not neglected" line). First rule that matches wins:
+
+| # | Rule | Mood |
 |---|---|---|
-| `new` | never trained | 0.82 |
-| `fired_up` | 0 | 1.0 |
-| `happy` | 1 | 0.92 |
-| `content` | 2–3 | 0.78 |
-| `sleepy` | 4–6 | 0.5 |
-| `cold` | 7+ | 0.28 |
+| 0 | no completed workouts | `new` (egg) |
+| 1 | wearable says poor night / low recovery | `sleepy`, recovering — beats a workout today; the line credits the session |
+| 2 | workout today | `fired_up` (a wake-up moment if it ends a 3+ day break) |
+| 3 | hard session yesterday | `sleepy`, recovering |
+| 4 | 7+ days off | `cold` |
+| 5 | 3–6 days off | `sleepy` |
+| 6 | streak of 3+ ending yesterday | `fired_up` (with a wearable: only after a good night, else `happy`) |
+| 7 | last workout yesterday | `happy` |
+| 8 | last workout 2 days ago | `content` |
+
+- **Days off skip planned rest days**, judged against the weekly target:
+  onboarding's days per week, or 3 for Quick Start. A day off is planned
+  rest while that (Monday-anchored) week can still hit the target.
+- **Hard session**: felt rating ≥ 4 (1–5, 5 hardest), or duration ≥ 1.5× the
+  30-day median.
+- **Wearable night**: sleep ≥ 420 min good, < 360 poor, < 60 ignored. HRV
+  within 10% of the 14-day mean good, 15%+ below poor. Resting HR at or under
+  the mean good, 5+ bpm over poor. HRV/RHR need 7 days of baseline first.
+- **Copy**: 4–6 lines per variant, rotated by day; never count missed days,
+  under 60 chars. Sleep numbers only appear in the reason chip.
+- **Nudge**: recovering, sleepy and cold moods set `nudge`
+  (`lighter`/`short`), and the Today session card offers a mobility or the
+  shortest program.
+
+Every threshold is a tunable in `app_config.avatar_mood_rules` (JSON,
+validated by `parseMoodRules`, cached in AsyncStorage, defaults in
+`DEFAULT_MOOD_RULES`) — retune with no build. The model is pure TS and pinned
+by `src/lib/avatarMood.test.ts` (`npm run test:avatar`).
+
+Known gap: the home screen widget's native mood ladder still counts plain
+calendar days — no rest-day skip and no recovering variant.
+
+## Name, milestones and moments
+
+- **First-open pop-up** (`CompanionIntro`): pick a character, name it (max
+  length from the rules; skipping keeps the character's name). Users who
+  already trained hatch inside the pop-up afterwards. Rename from the sheet.
+- **Milestones** at 1, 10, 25, 50, 100 lifetime workouts: hatch, gear,
+  outfit, sport, signature (adds an aura). Never taken away, layered on the
+  six stages. All looks are free. Gear art is optional overlays at
+  `companion/gear/{character}-{stage}-{gear}.png` (transparent, same canvas
+  as the stills).
+- **Stage-up clips**: 15 play-once clips (5 per character) at
+  `companion/{clipFolder}/{character}-{from}-to-{to}.mp4`, played by
+  `CompanionMoment`. Missing clip → the stage-up banner, as before.
+- **Today card**: name, mood line, reason chip, streak (the old streak pill
+  folded in). Tap → `CompanionSheet` (mood, why, streak, next milestone, the
+  "let your companion see how you slept" ask with a 30-day cooldown after a
+  decline). Collapses to a badge on scroll.
+- **Analytics** (`funnel_events`): `avatar_intro_shown`, `avatar_named`,
+  `avatar_hatched`, `avatar_mood_shown` (once a day per variant),
+  `avatar_milestone_unlocked`, `avatar_health_prompt_shown`/`_accepted`.
 
 ## Where the code lives
 
@@ -103,6 +157,10 @@ reach Cub. That gap between showing up and training is the point.
 | `src/components/avatar/usePetMotion.ts` | The shared breathing hook; owns Reduce Motion. |
 | `src/components/avatar/AvatarCard.tsx` | The Today-tab card, including stage-up banners. |
 | `src/components/avatar/CompanionPicker.tsx` | The character sheet, opened from the Profile hero. |
+| `src/lib/avatarMood.ts` | Mood rules, rest days, wearable night, milestones. Pure TS. |
+| `src/components/avatar/CompanionIntro.tsx` | First-open pick + name (+ hatch for existing users). |
+| `src/components/avatar/CompanionSheet.tsx` | Tap-through sheet: mood, streak, milestones, health ask, rename. |
+| `src/components/avatar/CompanionMoment.tsx` | Play-once stage-up clip. |
 
 Workout days are **not** stored. They are derived from `historyStore`, which
 is already the synced source of truth, so the creature can never drift from
@@ -241,11 +299,28 @@ Two things in `RyzrPet` are easy to break:
 
 ## Not built yet
 
+- **Art still to make — planned for 31 Dec 2026, when Higgsfield credits
+  reset.** The 12 growth clips (`hatchling-to-cub` through `beast-to-titan`,
+  per character; ~18 credits each on Seedance 2.0, 4s) and the 72 gear
+  overlays (~1 credit each on Seedream 4.5; do Flow's 24 first and check the
+  alignment). The 3 `egg-to-hatchling` clips exist. Until the rest are
+  uploaded, a stage-up shows the banner. **Gear is switched off** until then
+  (`showGear: false`, the default in `avatarMood.ts`): only the hatch
+  milestone exists, so there are no overlays, no aura, no "Unlocked" banner
+  and no Unlocks list in the sheet. Once the 72 overlays are uploaded, set
+  `"showGear": true` in `app_config.avatar_mood_rules` — no build; users who
+  already passed a milestone get its unlock banner once.
+  Recipe for a growth clip (how the hatch clips were made, 14 Dec): Seedance
+  2.0, 4s, 720p, 1:1, no audio, with the two stages' `fired` Seedream jobs as
+  `start_image`/`end_image` and the prompt keeping the plain light background
+  throughout; scale to 512, then `scripts/key-stage-clips.py` (not the rebake:
+  shell fragments enclose background it cannot reach) → check start, burst
+  and end frames → uploader.
 - No Supabase sync. Open days live only on the device, so a reinstall loses
   them (workout days survive, via history). If the feature earns its keep,
   `openDays` is the one field worth moving to a table — and per the migration
   rule in `CLAUDE.md`, that migration must grant the Data API roles.
-- No naming. Users cannot name the creature.
+- The name, like the character, is local-only.
 - The procedural fallback has no per-character variants, so an un-generated
   Brawler or Runner looks like a Flow.
 - The chosen character is local-only too, so it does not follow the user to a

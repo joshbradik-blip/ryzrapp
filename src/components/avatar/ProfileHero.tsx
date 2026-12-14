@@ -3,12 +3,12 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BorderRadius, Colors, Fonts } from '../../constants/theme';
 import { STAGES } from '../../lib/avatar';
-import type { AvatarState } from '../../lib/avatar';
+import type { CompanionState } from '../../store/avatarStore';
 import { CompanionArt } from './CompanionArt';
 import { SectionLabel } from '../ui/SectionLabel';
 
 interface Props {
-  avatar: AvatarState;
+  avatar: CompanionState;
   name: string;
   isPremium: boolean;
   onSwitch: () => void;
@@ -38,12 +38,12 @@ export function ProfileHero({ avatar, name, isPremium, onSwitch }: Props) {
       }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 4 }}>
           <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.mono, fontSize: 12, letterSpacing: 1 }}>
-            {`${avatar.character.name.toUpperCase()} · ${String(avatar.stage.index + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`}
+            {`${avatar.name.toUpperCase()} · ${String(avatar.stage.index + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`}
           </Text>
           <TouchableOpacity
             onPress={onSwitch}
             accessibilityRole="button"
-            accessibilityLabel={`${avatar.character.name}, ${avatar.stageName}. Change companion`}
+            accessibilityLabel={`${avatar.name}, ${avatar.stageName}. Change companion`}
             hitSlop={8}
             style={{
               minHeight: 36,
@@ -79,6 +79,7 @@ export function ProfileHero({ avatar, name, isPremium, onSwitch }: Props) {
               size={artSize}
               radius={BorderRadius.xl}
               crack={avatar.stage.index === 0 ? avatar.progressToNext : 0}
+              gear={avatar.milestones.earned.map((m) => m.id)}
             />
           )}
         </TouchableOpacity>

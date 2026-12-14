@@ -71,12 +71,15 @@ export const STAGES: readonly AvatarStage[] = [
 const MOOD_COPY: Record<AvatarMood, { line: string; glow: number }> = {
   // `glow` is a 0..1 brightness the renderer multiplies into fill opacity,
   // flame size and animation speed. It is the whole of the "dim" mechanic.
-  new: { line: "Log a workout to crack the shell.", glow: 0.82 },
-  fired_up: { line: "Fired up — you trained today.", glow: 1 },
-  happy: { line: 'Glowing from yesterday’s session.', glow: 0.92 },
-  content: { line: 'Warm and waiting on you.', glow: 0.78 },
-  sleepy: { line: 'Tired — a couple of missed days. It misses training.', glow: 0.5 },
-  cold: { line: 'Gone cold. Two weeks away and it slips back a stage.', glow: 0.28 },
+  // Lines never count missed days: they talk about the next step. The app
+  // shows a richer, rotating line from `avatarMood.ts`; these are the
+  // defaults, and the ones the home screen widget shows on its own.
+  new: { line: "Something's stirring… one workout and I'm out.", glow: 0.82 },
+  fired_up: { line: 'That session? Huge.', glow: 1 },
+  happy: { line: "Still buzzing from yesterday. What's next?", glow: 0.92 },
+  content: { line: 'Feeling good. What are we hitting today?', glow: 0.78 },
+  sleepy: { line: 'Ready for a quick one?', glow: 0.5 },
+  cold: { line: 'Zzz…', glow: 0.28 },
 };
 
 /**
@@ -292,7 +295,9 @@ export function computeAvatar(input: AvatarInput): AvatarState {
   const workoutDayCount = workouts.size;
   const { vitality, anchor, lastSlipDay } = replay(open, workouts, today, input.historyStart);
 
-  const stage = stageFor(vitality);
+  // Every companion is an egg until its first workout: opening the app
+  // banks vitality, but only training hatches it.
+  const stage = workouts.size === 0 ? STAGES[0] : stageFor(vitality);
 
   const lastWorkout = [...workouts].sort().pop() ?? null;
   // Clamped at 0: a day key ahead of "today" (a clock change, or history

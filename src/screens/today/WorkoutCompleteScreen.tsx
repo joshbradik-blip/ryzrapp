@@ -36,6 +36,7 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
   const unit = profile?.weight_unit ?? 'kg';
   const totalVolume = activeSets.reduce((acc, s) => acc + s.reps * s.weight, 0);
   const totalSets = activeSets.length;
+  const totalTimedSeconds = activeSets.reduce((sum, set) => sum + (set.durationSeconds ?? 0), 0);
   const duration = activeSession?.started_at
     ? Math.round((Date.now() - new Date(activeSession.started_at).getTime()) / 60000)
     : 0;
@@ -87,8 +88,9 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
   // Captured once on mount: after `saveSession` lands, the gain would read as
   // 0 because today is already a workout day.
   const gain = useRef(pendingWorkoutGain()).current;
+  // Before its first workout the creature is an egg whatever its vitality.
   const stageBefore = useRef(
-    stageFor(Math.max(0, avatarAfter.vitality - gain)).index
+    avatarAfter.lifetimeWorkouts <= 1 ? 0 : stageFor(Math.max(0, avatarAfter.vitality - gain)).index
   ).current;
   const leveledUp = avatarAfter.stage.index > stageBefore;
 
@@ -205,6 +207,12 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
             ))}
           </View>
 
+          {totalTimedSeconds > 0 && (
+            <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginBottom: 16 }}>
+              {`Timed work: ${Math.floor(totalTimedSeconds / 60)}:${String(totalTimedSeconds % 60).padStart(2, '0')} completed`}
+            </Text>
+          )}
+
           {/* PR cards */}
           {prs.length > 0 && (
             <View style={{ width: '100%', gap: 10, marginBottom: 20 }}>
@@ -280,10 +288,13 @@ export function WorkoutCompleteScreen({ navigation }: Props) {
                 glow={1}
                 size={64}
                 crack={avatarAfter.stage.index === 0 ? avatarAfter.progressToNext : 0}
+                gear={avatarAfter.milestones.earned.map((m) => m.id)}
               />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '800' }}>
-                  {leveledUp ? `It grew into ${avatarAfter.stageName}!` : `${avatarAfter.stageName} fed`}
+                  {leveledUp
+                    ? stageBefore === 0 ? `${avatarAfter.name} hatched!` : `${avatarAfter.name} grew into ${avatarAfter.stageName}!`
+                    : `${avatarAfter.name} is fired up`}
                 </Text>
                 <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
                   +{gain} vitality from this session

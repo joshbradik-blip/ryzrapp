@@ -5,7 +5,7 @@ import { Video, ResizeMode } from 'expo-av';
 import { BorderRadius, Colors } from '../../constants/theme';
 import { AvatarMood, AvatarStage, dimForGlow, expressionForMood } from '../../lib/avatar';
 import type { AvatarCharacterId } from '../../lib/avatar';
-import { avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
+import { avatarGearUrl, avatarImageUrl, avatarVideoUrl } from '../../lib/avatarMedia';
 import { RyzrPet } from './RyzrPet';
 import { CompanionTileBackground } from './CompanionTileBackground';
 import { usePetMotion } from './usePetMotion';
@@ -21,6 +21,9 @@ interface Props {
   animate?: boolean;
   /** Corner radius of the tile. Defaults to `BorderRadius.md`. */
   radius?: number;
+  /** Earned milestone gear to draw on top (milestone ids). Never taken away,
+   *  whatever the stage or mood. */
+  gear?: readonly string[];
   style?: ViewStyle;
 }
 
@@ -39,7 +42,7 @@ interface Props {
  */
 export function CompanionArt({
   character, stage, mood, glow, size = 96, crack = 0, animate = true,
-  radius = BorderRadius.md, style,
+  radius = BorderRadius.md, style, gear = [],
 }: Props) {
   const { scale, moving } = usePetMotion(glow, animate);
   const isFocused = useIsFocused();
@@ -56,6 +59,15 @@ export function CompanionArt({
   const key = `${character}-${stage.id}-${expression}`;
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [failedVideo, setFailedVideo] = useState<string | null>(null);
+  // Gear overlays are optional art: remember each one that 404s.
+  const [failedGear, setFailedGear] = useState<ReadonlySet<string>>(new Set());
+  const overlays = gear
+    .filter((g) => g !== 'hatch')
+    .map((g) => ({ g, url: avatarGearUrl(character, stage.id, g) }))
+    .filter(({ url }) => url.startsWith('http') && !failedGear.has(url));
+  // The 100-workout signature look carries a visible aura, drawn here so it
+  // shows even before its overlay art exists.
+  const aura = gear.includes('signature');
 
   const configured = imageUrl.startsWith('http');
   const imageOk = configured && failedImage !== key;
@@ -82,6 +94,22 @@ export function CompanionArt({
       accessibilityLabel={`Your companion, ${stage.name}`}
     >
       <CompanionTileBackground />
+      {aura && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: size * 0.12, top: size * 0.12, width: size * 0.76, height: size * 0.76,
+            borderRadius: size * 0.38,
+            backgroundColor: Colors.primary,
+            opacity: 0.16,
+            shadowColor: Colors.primary,
+            shadowOpacity: 0.9,
+            shadowRadius: size * 0.12,
+            shadowOffset: { width: 0, height: 0 },
+          }}
+        />
+      )}
       {/* The breathing scale belongs to the creature, not to the tile. On the
           tile it scaled the alcove's background and rounded corners too, so
           the box pulsed rather than the animal. A clip is excluded entirely:
@@ -128,6 +156,16 @@ export function CompanionArt({
           onError={() => setFailedVideo(key)}
         />
       )}
+
+      {overlays.map(({ g, url }) => (
+        <Image
+          key={g}
+          source={{ uri: url }}
+          style={{ position: 'absolute', width: size, height: size }}
+          resizeMode="contain"
+          onError={() => setFailedGear((prev) => new Set(prev).add(url))}
+        />
+      ))}
 
       {/* Three expressions cover five moods. The pairs that share one (happy
           and content, sleepy and cold) are separated by darkening alone,

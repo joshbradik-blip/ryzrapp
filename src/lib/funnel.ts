@@ -75,7 +75,15 @@ export type FunnelStep =
   | 'nutrition_photo_estimated'
   | 'nutrition_logged'
   | 'coach_chat_opened'
-  | 'coach_chat_message_sent';
+  | 'coach_chat_message_sent'
+  // Companion (props: character, mood, variant, milestone)
+  | 'avatar_intro_shown'
+  | 'avatar_named'
+  | 'avatar_hatched'
+  | 'avatar_mood_shown'
+  | 'avatar_milestone_unlocked'
+  | 'avatar_health_prompt_shown'
+  | 'avatar_health_prompt_accepted';
 
 /**
  * Funnel steps that also have a name in Meta's own vocabulary.

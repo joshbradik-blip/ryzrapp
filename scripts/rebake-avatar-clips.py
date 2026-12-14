@@ -53,8 +53,10 @@ SPEC_PATH = os.path.join(ROOT, "src", "constants", "companionTile.json")
 CHARACTERS = ("brawler", "runner", "flow")
 STAGES = ("egg", "hatchling", "cub", "scrapper", "beast", "titan")
 ANIMATED = ("fired", "calm")
-KEY_RE = re.compile(r"^(%s)-(%s)-(%s)\.mp4$" % (
-    "|".join(CHARACTERS), "|".join(STAGES), "|".join(ANIMATED)))
+# Loops ({c}-{stage}-{expr}) and play-once stage-up clips ({c}-{from}-to-{to}).
+KEY_RE = re.compile(r"^(%s)-(?:(%s)-(%s)|(%s)-to-(%s))\.mp4$" % (
+    "|".join(CHARACTERS), "|".join(STAGES), "|".join(ANIMATED),
+    "|".join(STAGES), "|".join(STAGES)))
 
 
 def hex_rgb(h):
