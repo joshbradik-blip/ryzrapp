@@ -56,6 +56,10 @@ export interface MoodRules {
   baselineMinDays: number;
   /** Lifetime completed workouts at which each milestone unlocks. */
   milestones: number[];
+  /** Off until the gear art is uploaded: hides every milestone after the
+   *  hatch (overlays, aura, unlock banners, the sheet's list). Flip it on in
+   *  `app_config` once the art is live; no build needed. */
+  showGear: boolean;
   /** Longest companion name. */
   nameMaxLength: number;
   /** After a declined health prompt, days before it is offered again. */
@@ -81,6 +85,7 @@ export const DEFAULT_MOOD_RULES: MoodRules = {
   baselineDays: 14,
   baselineMinDays: 7,
   milestones: [1, 10, 25, 50, 100],
+  showGear: false,
   nameMaxLength: 20,
   healthPromptCooldownDays: 30,
 };
@@ -99,6 +104,8 @@ export function parseMoodRules(raw: unknown): MoodRules {
         && v.every((n, i) => Number.isInteger(n) && n > 0 && (i === 0 || n > v[i - 1]))) {
         out.milestones = v as number[];
       }
+    } else if (key === 'showGear') {
+      if (typeof v === 'boolean') out.showGear = v;
     } else if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
       (out as unknown as Record<string, number>)[key] = v;
     }
@@ -513,7 +520,8 @@ const MILESTONE_COPY: readonly Omit<Milestone, 'at'>[] = [
 ];
 
 export function milestones(rules: MoodRules = DEFAULT_MOOD_RULES): Milestone[] {
-  return MILESTONE_COPY.map((m, i) => ({ ...m, at: rules.milestones[i] }));
+  const all = MILESTONE_COPY.map((m, i) => ({ ...m, at: rules.milestones[i] }));
+  return rules.showGear ? all : all.slice(0, 1);
 }
 
 export interface MilestoneProgress {

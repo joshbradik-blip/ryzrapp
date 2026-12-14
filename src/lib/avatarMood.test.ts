@@ -205,12 +205,25 @@ test('remote rules override defaults, and bad values are ignored', () => {
 });
 
 test('milestones count lifetime workouts and are never taken away', () => {
-  assert.equal(milestoneProgress(0).next?.id, 'hatch');
-  assert.equal(milestoneProgress(0).toNext, 1);
-  const ten = milestoneProgress(10);
+  const on = { ...DEFAULT_MOOD_RULES, showGear: true };
+  assert.equal(milestoneProgress(0, on).next?.id, 'hatch');
+  assert.equal(milestoneProgress(0, on).toNext, 1);
+  const ten = milestoneProgress(10, on);
   assert.deepEqual(ten.earned.map((m) => m.id), ['hatch', 'gear']);
   assert.equal(ten.next?.id, 'outfit');
   assert.equal(ten.toNext, 15);
+  assert.equal(milestoneProgress(100, on).next, null);
+  assert.equal(milestoneProgress(100, on).earned.length, 5);
+});
+
+test('gear stays hidden until the art is live, then shows what was earned', () => {
+  // Off by default: only the hatch exists, so no overlay, aura or banner.
+  assert.deepEqual(milestoneProgress(100).earned.map((m) => m.id), ['hatch']);
   assert.equal(milestoneProgress(100).next, null);
-  assert.equal(milestoneProgress(100).earned.length, 5);
+  assert.equal(milestoneProgress(0).next?.id, 'hatch');
+  // Switched on remotely, everything already earned appears at once.
+  const on = parseMoodRules({ showGear: true });
+  assert.equal(on.showGear, true);
+  assert.equal(milestoneProgress(30, on).earned.length, 3);
+  assert.equal(parseMoodRules({ showGear: 'yes' }).showGear, false, 'only a real boolean flips it');
 });

@@ -304,7 +304,12 @@ Two things in `RyzrPet` are easy to break:
   per character; ~18 credits each on Seedance 2.0, 4s) and the 72 gear
   overlays (~1 credit each on Seedream 4.5; do Flow's 24 first and check the
   alignment). The 3 `egg-to-hatchling` clips exist. Until the rest are
-  uploaded, a stage-up shows the banner and earned gear draws nothing.
+  uploaded, a stage-up shows the banner. **Gear is switched off** until then
+  (`showGear: false`, the default in `avatarMood.ts`): only the hatch
+  milestone exists, so there are no overlays, no aura, no "Unlocked" banner
+  and no Unlocks list in the sheet. Once the 72 overlays are uploaded, set
+  `"showGear": true` in `app_config.avatar_mood_rules` — no build; users who
+  already passed a milestone get its unlock banner once.
   Recipe for a growth clip (how the hatch clips were made, 14 Dec): Seedance
   2.0, 4s, 720p, 1:1, no audio, with the two stages' `fired` Seedream jobs as
   `start_image`/`end_image` and the prompt keeping the plain light background

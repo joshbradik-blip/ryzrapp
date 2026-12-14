@@ -189,12 +189,14 @@ export function CompanionSheet({ visible, onClose, avatar }: Props) {
                 <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 12, lineHeight: 16 }}>
                   {milestones.next && milestones.toNext !== null
                     ? `${milestones.toNext} more to unlock ${milestones.next.title.toLowerCase()}.`
-                    : 'Everything unlocked.'}
+                    : rules.showGear ? 'Everything unlocked.' : 'Every workout helps it grow.'}
                 </Text>
               </View>
             </View>
 
-            {/* Milestones: lifetime effort, never taken away. */}
+            {/* Milestones: lifetime effort, never taken away. Hidden while the
+                gear art is not live (rules.showGear), when only the hatch exists. */}
+            {rules.showGear && (
             <View style={{ backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: Colors.border, padding: 14, gap: 10 }}>
               <SectionLabel>Unlocks</SectionLabel>
               {allMilestones(rules).map((m) => {
@@ -221,6 +223,7 @@ export function CompanionSheet({ visible, onClose, avatar }: Props) {
               })}
               <Text style={{ color: Colors.muted, fontFamily: Fonts.regular, fontSize: 12 }}>All looks are free. Gear stays even if a stage drops back.</Text>
             </View>
+            )}
 
             {/* The one place sleep and recovery are asked for. */}
             {askHealth && (
