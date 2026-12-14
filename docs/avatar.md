@@ -299,6 +299,18 @@ Two things in `RyzrPet` are easy to break:
 
 ## Not built yet
 
+- **Art still to make — planned for 31 Dec 2026, when Higgsfield credits
+  reset.** The 12 growth clips (`hatchling-to-cub` through `beast-to-titan`,
+  per character; ~18 credits each on Seedance 2.0, 4s) and the 72 gear
+  overlays (~1 credit each on Seedream 4.5; do Flow's 24 first and check the
+  alignment). The 3 `egg-to-hatchling` clips exist. Until the rest are
+  uploaded, a stage-up shows the banner and earned gear draws nothing.
+  Recipe for a growth clip (how the hatch clips were made, 14 Dec): Seedance
+  2.0, 4s, 720p, 1:1, no audio, with the two stages' `fired` Seedream jobs as
+  `start_image`/`end_image` and the prompt keeping the plain light background
+  throughout; scale to 512, then `scripts/key-stage-clips.py` (not the rebake:
+  shell fragments enclose background it cannot reach) → check start, burst
+  and end frames → uploader.
 - No Supabase sync. Open days live only on the device, so a reinstall loses
   them (workout days survive, via history). If the feature earns its keep,
   `openDays` is the one field worth moving to a table — and per the migration
