@@ -24,7 +24,7 @@
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.ryzr.app",
       "appleTeamId": "587Y9CJHXN",
-      "buildNumber": "41",
+      "buildNumber": "42",
       "infoPlist": {
         "NSCameraUsageDescription": "RYZR uses your camera to analyze your workout form in real-time.",
         "NSMicrophoneUsageDescription": "RYZR uses audio for voice coaching feedback.",
@@ -47,7 +47,7 @@
     },
     "android": {
       "package": "com.ryzr.app",
-      "versionCode": 43,
+      "versionCode": 44,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A0A0A"
