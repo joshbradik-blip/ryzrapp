@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StatusBar, Image } from 'react-native';
+import { View, Text, StatusBar, Image, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
@@ -14,6 +14,9 @@ type Props = {
 
 export function WelcomeScreen({ navigation }: Props) {
   useFunnelStep('auth_welcome_viewed');
+  // Short screens (iPhone SE / small Androids) tighten the header so Coach
+  // Ryz keeps a real card instead of shrinking to a strip.
+  const compact = useWindowDimensions().height < 740;
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <StatusBar barStyle="light-content" />
@@ -35,10 +38,10 @@ export function WelcomeScreen({ navigation }: Props) {
       <View
         style={{
           flex: 1,
-          paddingTop: 72,
+          paddingTop: compact ? 40 : 72,
           paddingHorizontal: 32,
           justifyContent: 'space-between',
-          paddingBottom: 60,
+          paddingBottom: compact ? 32 : 60,
         }}
       >
         <View style={{ alignItems: 'center' }}>
@@ -46,20 +49,20 @@ export function WelcomeScreen({ navigation }: Props) {
           <Image
             source={require('../../../assets/icon.png')}
             style={{
-              width: 96,
-              height: 96,
-              borderRadius: 22,
-              marginBottom: 24,
+              width: compact ? 56 : 96,
+              height: compact ? 56 : 96,
+              borderRadius: compact ? 14 : 22,
+              marginBottom: compact ? 12 : 24,
             }}
           />
 
           <Text
             style={{
-              fontSize: 48,
+              fontSize: compact ? 34 : 48,
               fontWeight: '900',
               color: Colors.text,
-              letterSpacing: 8,
-              marginBottom: 16,
+              letterSpacing: compact ? 6 : 8,
+              marginBottom: compact ? 6 : 16,
             }}
           >
             RYZR
@@ -67,10 +70,10 @@ export function WelcomeScreen({ navigation }: Props) {
 
           <Text
             style={{
-              fontSize: 18,
+              fontSize: compact ? 15 : 18,
               color: Colors.textSecondary,
               textAlign: 'center',
-              lineHeight: 26,
+              lineHeight: compact ? 21 : 26,
               maxWidth: 280,
             }}
           >
@@ -84,8 +87,8 @@ export function WelcomeScreen({ navigation }: Props) {
         <View
           style={{
             flex: 1,
-            marginTop: 28,
-            marginBottom: 24,
+            marginTop: compact ? 16 : 28,
+            marginBottom: compact ? 16 : 24,
             borderRadius: 24,
             overflow: 'hidden',
             backgroundColor: Colors.surface,
