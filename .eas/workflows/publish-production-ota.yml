@@ -1,0 +1,19 @@
+name: Publish production OTA
+
+# One-click production OTA with no inputs, so it can be started from tools
+# that can't fill in workflow_dispatch inputs. Same job as publish-update.yml
+# with release_target=production. Never bump app.json `version` for a JS-only
+# change: the runtime is the app version (appVersion policy).
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  publish_update:
+    name: Publish update
+    type: update
+    environment: production
+    params:
+      branch: production
+      platform: all
+      message: 'OTA update'
