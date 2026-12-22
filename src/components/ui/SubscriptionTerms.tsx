@@ -2,10 +2,10 @@ import React from 'react';
 import { View, Text, TouchableOpacity, Linking, StyleProp, ViewStyle } from 'react-native';
 import { Colors } from '../../constants/theme';
 
-// Legal URLs (already live on GitHub Pages). Centralized here so every point of
+// Legal URLs (live on myryzr.com). Centralized here so every point of
 // purchase links to the same Terms of Use (EULA) and Privacy Policy.
-export const TERMS_URL = 'https://joshbradik-blip.github.io/ryzr-privacy/terms-of-service.html';
-export const PRIVACY_URL = 'https://joshbradik-blip.github.io/ryzr-privacy/privacy-policy.html';
+export const TERMS_URL = 'https://www.myryzr.com/terms-of-service';
+export const PRIVACY_URL = 'https://www.myryzr.com/privacy-policy';
 
 // Apple App Store Review Guideline 3.1.2 auto-renew disclosure. Required, verbatim,
 // at the point of purchase for auto-renewable subscriptions.
