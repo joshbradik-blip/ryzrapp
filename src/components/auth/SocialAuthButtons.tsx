@@ -12,41 +12,40 @@ import {
 import { Colors, BorderRadius } from '../../constants/theme';
 import { logFunnelStep } from '../../lib/funnel';
 
-const BUTTON_HEIGHT = 52;
+const BUTTON_HEIGHT = 54;
+
+export interface SocialProviders {
+  apple: boolean;
+  google: boolean;
+}
+
+/** Which ways in this build and phone offer. */
+export function useSocialProviders(): SocialProviders {
+  // Assumed on iPhone until iOS says otherwise, so the screen doesn't jump.
+  const [apple, setApple] = useState(Platform.OS === 'ios');
+  useEffect(() => {
+    let active = true;
+    isAppleSignInAvailable().then((ok) => { if (active) setApple(ok); });
+    return () => { active = false; };
+  }, []);
+  return { apple, google: isGoogleSignInConfigured() };
+}
 
 interface Props {
   /** Drives the Apple button wording and the funnel events. */
   context: 'login' | 'signup';
   /** Disables both buttons while the email/password form is busy. */
   disabled?: boolean;
-  /** `top` leads the form, with the divider underneath pointing at email. */
-  placement?: 'top' | 'bottom';
+  /** From `useSocialProviders`, so the screen and the buttons agree. */
+  providers: SocialProviders;
+  /** Offered when a provider can't open on this phone. */
+  onUseEmail: () => void;
 }
 
-/**
- * "Continue with Apple / Google" block for the auth screens.
- *
- * Renders nothing at all when neither provider is available on this build, so
- * an unconfigured build simply falls back to email + password.
- */
-export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: Props) {
-  const [appleAvailable, setAppleAvailable] = useState(false);
+/** The Apple and Google buttons. Laid out by AuthLayout, which owns the gaps. */
+export function SocialAuthButtons({ context, disabled, providers, onUseEmail }: Props) {
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
   const { signInWithApple, signInWithGoogle } = useAuthStore();
-
-  const googleAvailable = isGoogleSignInConfigured();
-
-  useEffect(() => {
-    let active = true;
-    isAppleSignInAvailable().then((ok) => {
-      if (active) setAppleAvailable(ok);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (!appleAvailable && !googleAvailable) return null;
 
   const run = async (provider: 'apple' | 'google') => {
     setBusy(provider);
@@ -83,7 +82,10 @@ export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: P
         false,
       );
       if (e instanceof SocialAuthUnavailable) {
-        Alert.alert('Use your email instead', e.message);
+        Alert.alert('Use your email instead', e.message, [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Use email', onPress: onUseEmail },
+        ]);
         return;
       }
       Alert.alert(
@@ -97,32 +99,12 @@ export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: P
 
   const locked = !!busy || !!disabled;
 
-  const top = placement === 'top';
-  const divider = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: top ? 24 : 0, marginBottom: 20 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
-      <Text
-        style={{
-          color: Colors.muted,
-          fontSize: 13,
-          fontWeight: '600',
-          marginHorizontal: 12,
-        }}
-      >
-        {top ? 'or use your email' : 'or continue with'}
-      </Text>
-      <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
-    </View>
-  );
-
   return (
-    <View style={{ marginTop: top ? 0 : 24 }}>
-      {!top && divider}
-
-      {appleAvailable && (
+    <>
+      {providers.apple && (
         <View
           pointerEvents={locked ? 'none' : 'auto'}
-          style={{ opacity: locked && busy !== 'apple' ? 0.5 : 1, marginBottom: 12 }}
+          style={{ opacity: locked && busy !== 'apple' ? 0.5 : 1 }}
         >
           {busy === 'apple' ? (
             <SocialButtonShell background="#FFFFFF">
@@ -144,11 +126,12 @@ export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: P
         </View>
       )}
 
-      {googleAvailable && (
+      {providers.google && (
         <TouchableOpacity
           onPress={() => run('google')}
           disabled={locked}
           activeOpacity={0.85}
+          accessibilityRole="button"
           style={{ opacity: locked && busy !== 'google' ? 0.5 : 1 }}
         >
           <SocialButtonShell background="#FFFFFF">
@@ -157,7 +140,7 @@ export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: P
             ) : (
               <>
                 <Ionicons name="logo-google" size={20} color="#1F1F1F" />
-                <Text style={{ color: '#1F1F1F', fontSize: 17, fontWeight: '700' }}>
+                <Text style={{ color: '#1F1F1F', fontSize: 20, fontWeight: '600' }}>
                   {context === 'signup' ? 'Sign up with Google' : 'Sign in with Google'}
                 </Text>
               </>
@@ -165,8 +148,7 @@ export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: P
           </SocialButtonShell>
         </TouchableOpacity>
       )}
-      {top && divider}
-    </View>
+    </>
   );
 }
 

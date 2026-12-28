@@ -31,6 +31,7 @@ export type FunnelStep =
   | 'intro_completed'
   | 'auth_welcome_viewed'
   | 'signup_viewed'
+  | 'signup_email_opened'
   | 'signup_submitted'
   | 'signup_completed'
   | 'login_completed'

@@ -14,7 +14,8 @@ Measures where people fall out between installing RYZR and actually training.
 | `intro_viewed` | Intro carousel opens (first launch) |
 | `intro_skipped` / `intro_completed` | Intro dismissed — `props.slide` is the slide they were on |
 | `auth_welcome_viewed` | Welcome screen |
-| `signup_viewed` | Sign-up form opened |
+| `signup_viewed` | Sign-up opened: the choice of Apple, Google or email |
+| `signup_email_opened` | Chose email; the form is showing |
 | `signup_submitted` | Tapped Sign Up with a valid form |
 | `signup_completed` | Account actually created |
 | `login_completed` | Existing user signed in |

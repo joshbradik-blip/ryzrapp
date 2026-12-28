@@ -140,7 +140,8 @@ Account on the phone. They log `ERR_REQUEST_UNKNOWN` for Apple and "Unable to
 open Safari" for Google. Between Sep and Dec 2026 they made nearly all of the
 iPhone failures in `funnel_events`: one visit each, a few minutes long, no email
 typed, no account, often within an hour of the build finishing. Real people in
-the same period signed in with Apple first try (5 of 5, all in September).
+the same period signed in with Apple first try (5 of 5 in September, and again on
+a real iPhone on Dec 28).
 
 So leave those devices out before measuring sign-up drop-off:
 

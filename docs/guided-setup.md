@@ -32,10 +32,10 @@ One answer can fill several fields; anything volunteered is not asked again.
 
 ## Sign-up screen
 
-Ryz greets people there. Google sign-in leads on Android. On iPhone email stays
-first until Apple and Google sign-in are confirmed on a real phone. Most iPhone
-failures in the funnel look like App Review devices, not a bug: see
-`docs/social-sign-in-setup.md`.
+Ryz greets people on sign-up and log-in (`AuthLayout`). Apple (iPhone only),
+Google and email are equal buttons on one screen; the email form opens only for
+those who choose it. Apple sign-in was confirmed on a real iPhone on Dec 28 2026
+(1.0.23). Google on iPhone is still unconfirmed.
 
 ## Check on real phones
 

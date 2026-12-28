@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, TextInput, Text, TouchableOpacity, TextInputProps } from 'react-native';
-import { Colors } from '../../constants/theme';
+import { Colors, Fonts } from '../../constants/theme';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -14,7 +14,7 @@ export function Input({ label, error, secureToggle, style, ...props }: InputProp
   return (
     <View style={{ marginBottom: 16 }}>
       {label && (
-        <Text style={{ color: Colors.textSecondary, fontSize: 13, marginBottom: 6, fontWeight: '600', letterSpacing: 0.5 }}>
+        <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.bold, fontSize: 13, marginBottom: 6, letterSpacing: 0.5 }}>
           {label.toUpperCase()}
         </Text>
       )}
@@ -32,8 +32,9 @@ export function Input({ label, error, secureToggle, style, ...props }: InputProp
               paddingHorizontal: 16,
               paddingVertical: 14,
               color: Colors.text,
-              fontSize: 16,
-              paddingRight: secureToggle ? 48 : 16,
+              fontFamily: Fonts.regular,
+              fontSize: 17,
+              paddingRight: secureToggle ? 68 : 16,
             },
             style,
           ]}
@@ -41,14 +42,16 @@ export function Input({ label, error, secureToggle, style, ...props }: InputProp
         {secureToggle && (
           <TouchableOpacity
             onPress={() => setSecure((s) => !s)}
-            style={{ position: 'absolute', right: 14, top: 14 }}
+            accessibilityRole="button"
+            accessibilityLabel={secure ? 'Show password' : 'Hide password'}
+            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, paddingHorizontal: 14, justifyContent: 'center' }}
           >
-            <Text style={{ color: Colors.muted, fontSize: 14 }}>{secure ? 'SHOW' : 'HIDE'}</Text>
+            <Text style={{ color: Colors.ice, fontFamily: Fonts.bold, fontSize: 14 }}>{secure ? 'Show' : 'Hide'}</Text>
           </TouchableOpacity>
         )}
       </View>
       {error && (
-        <Text style={{ color: Colors.danger, fontSize: 12, marginTop: 4 }}>{error}</Text>
+        <Text style={{ color: Colors.danger, fontFamily: Fonts.medium, fontSize: 14, marginTop: 4 }}>{error}</Text>
       )}
     </View>
   );
