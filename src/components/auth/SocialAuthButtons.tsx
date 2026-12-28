@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, ActivityIndicator, Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/authStore';
@@ -7,6 +7,7 @@ import {
   isAppleSignInAvailable,
   isGoogleSignInConfigured,
   SocialAuthCancelled,
+  SocialAuthUnavailable,
 } from '../../lib/socialAuth';
 import { Colors, BorderRadius } from '../../constants/theme';
 import { logFunnelStep } from '../../lib/funnel';
@@ -47,6 +48,7 @@ export function SocialAuthButtons({ context, disabled }: Props) {
 
   const run = async (provider: 'apple' | 'google') => {
     setBusy(provider);
+    const startedAt = Date.now();
     logFunnelStep('social_signin_started', { provider, context }, false);
     try {
       if (provider === 'apple') await signInWithApple();
@@ -57,7 +59,6 @@ export function SocialAuthButtons({ context, disabled }: Props) {
       // so it stays silent for the user. It is still recorded, because a
       // provider misconfigured for this build fails in a cancellation-shaped
       // way, and without the code the two are identical from the outside.
-      // That is why 52 Apple attempts produced 5 sign-ins and no evidence.
       if (e instanceof SocialAuthCancelled) {
         logFunnelStep('social_signin_cancelled', { provider, context, code: e.code }, false);
         return;
@@ -70,10 +71,19 @@ export function SocialAuthButtons({ context, disabled }: Props) {
           code: String(e?.code ?? 'none'),
           // Truncated: this lands in a jsonb column and a provider message is
           // for diagnosis, not storage.
-          message: String(e?.message ?? '').slice(0, 180),
+          message: String(e instanceof SocialAuthUnavailable ? e.providerMessage : e?.message ?? '').slice(0, 180),
+          // These two tell App Review apart from people: its devices run the
+          // newest iOS and fail before a sheet could have appeared. See
+          // docs/social-sign-in-setup.md before reading failures as a bug.
+          os_version: String(Platform.Version),
+          ms: Date.now() - startedAt,
         },
         false,
       );
+      if (e instanceof SocialAuthUnavailable) {
+        Alert.alert('Use your email instead', e.message);
+        return;
+      }
       Alert.alert(
         provider === 'apple' ? 'Apple Sign-In Failed' : 'Google Sign-In Failed',
         e?.message ?? 'Please try again.',

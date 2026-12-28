@@ -133,6 +133,34 @@ values as EAS secrets so cloud builds inline them.
 4. `funnel_events` should carry `social_signin_started` →
    `social_signin_completed` with `props.provider`.
 
+### Before treating iPhone failures as a bug
+
+App Review's devices tap every sign-in button on each new build, with no Apple
+Account on the phone. They log `ERR_REQUEST_UNKNOWN` for Apple and "Unable to
+open Safari" for Google. Between Sep and Dec 2026 they made nearly all of the
+iPhone failures in `funnel_events`: one visit each, a few minutes long, no email
+typed, no account, often within an hour of the build finishing. Real people in
+the same period signed in with Apple first try (5 of 5, all in September).
+
+So leave those devices out before measuring sign-up drop-off:
+
+```sql
+-- iPhone installs that look like App Review
+select device_id
+from funnel_events
+where platform = 'ios'
+group by device_id
+having bool_or(step = 'social_signin_started')
+   and not bool_or(step = 'social_signin_completed')
+   and not bool_or(step = 'signup_submitted')
+   and not bool_or(user_id is not null)
+   and count(distinct created_at::date) = 1;
+```
+
+It is a pattern, not proof: a real person who fails once and leaves matches it
+too. `os_version` and `ms` on `social_signin_failed` help tell them apart. The
+only real check is a sign-in on an actual iPhone after each release.
+
 ### When it fails
 
 | Symptom | Cause |
@@ -141,5 +169,7 @@ values as EAS secrets so cloud builds inline them.
 | `DEVELOPER_ERROR` on Android | SHA-1 not registered, or wrong package name |
 | Works in test builds, fails from Play | Play App Signing key SHA-1 not registered |
 | Supabase rejects a good token | that client ID is not in Authorized Client IDs |
+| Apple `ERR_REQUEST_UNKNOWN` at once, no sheet | no Apple Account signed in on the phone (see above), or the capability is off |
+| Google "Unable to open Safari" | iOS refused the web sheet, e.g. Guided Access or an App Review device |
 | Apple sheet opens then errors | Sign in with Apple capability off on the App ID |
 | Apple user's name is "there" | expected on re-auth — Apple only sends it once |
