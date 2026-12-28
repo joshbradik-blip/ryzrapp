@@ -136,10 +136,12 @@ calendar days — no rest-day skip and no recovering variant.
 - **Stage-up clips**: 15 play-once clips (5 per character) at
   `companion/{clipFolder}/{character}-{from}-to-{to}.mp4`, played by
   `CompanionMoment`. Missing clip → the stage-up banner, as before.
-- **Today card**: name, mood line, reason chip, streak (the old streak pill
+- **Launch screen card** (`HomeScreen`, above Daily Workout; moved from the
+  workout screen Dec 2026): name, mood line, reason chip, streak (the old streak pill
   folded in). Tap → `CompanionSheet` (mood, why, streak, next milestone, the
   "let your companion see how you slept" ask with a 30-day cooldown after a
-  decline). Collapses to a badge on scroll.
+  decline). Waits for history before drawing, and holds celebrations until the
+  launch screen is in view.
 - **Analytics** (`funnel_events`): `avatar_intro_shown`, `avatar_named`,
   `avatar_hatched`, `avatar_mood_shown` (once a day per variant),
   `avatar_milestone_unlocked`, `avatar_health_prompt_shown`/`_accepted`.
@@ -155,7 +157,7 @@ calendar days — no rest-day skip and no recovering variant.
 | `src/components/avatar/CompanionArt.tsx` | What the user sees: clip → still → procedural pet. |
 | `src/components/avatar/RyzrPet.tsx` | The procedural fallback creature (`react-native-svg`). |
 | `src/components/avatar/usePetMotion.ts` | The shared breathing hook; owns Reduce Motion. |
-| `src/components/avatar/AvatarCard.tsx` | The Today-tab card, including stage-up banners. |
+| `src/components/avatar/AvatarCard.tsx` | The launch-screen card, including stage-up banners. |
 | `src/components/avatar/CompanionPicker.tsx` | The character sheet, opened from the Profile hero. |
 | `src/lib/avatarMood.ts` | Mood rules, rest days, wearable night, milestones. Pure TS. |
 | `src/components/avatar/CompanionIntro.tsx` | First-open pick + name (+ hatch for existing users). |

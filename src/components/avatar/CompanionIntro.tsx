@@ -18,7 +18,7 @@ interface Props {
 }
 
 /**
- * The first time Today opens with the companion: pick one of the three eggs,
+ * The first time the launch screen opens with the companion: pick one of the three eggs,
  * hear that it hatches after the first workout, and name it (optional — the
  * character's own name is used if skipped, and it can be renamed from the
  * avatar sheet any time).

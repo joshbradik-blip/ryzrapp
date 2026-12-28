@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,9 +11,15 @@ import { firstNameOf, useProfileStore } from '../../store/profileStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useHistoryStore } from '../../store/historyStore';
 import { useAuthStore } from '../../store/authStore';
+import { useAvatar, useAvatarStore } from '../../store/avatarStore';
+import { useWearablesStore } from '../../store/wearablesStore';
+import { Health } from '../../lib/health';
+import { AvatarCard } from '../../components/avatar/AvatarCard';
+import { CompanionIntro } from '../../components/avatar/CompanionIntro';
+import { CompanionSheet } from '../../components/avatar/CompanionSheet';
 import { Colors, Gradients, BorderRadius, Spacing } from '../../constants/theme';
 
-// The launch screen: one large, legible tile per destination.
+// The launch screen: the companion, then one large, legible tile per destination.
 //
 // Why this exists: the bottom tab bar is the primary navigation and stays
 // exactly as it was, but its 28px icons are easy to overlook on first run.
@@ -24,6 +30,10 @@ import { Colors, Gradients, BorderRadius, Spacing } from '../../constants/theme'
 //
 // It is the initial route of TodayNavigator rather than a sixth tab, so the
 // tab bar stays at five and the hub costs no horizontal room.
+
+// Holds the companion's space while history loads, so the tiles below don't
+// jump when it arrives. Roughly the card's height without a banner.
+const COMPANION_PLACEHOLDER_HEIGHT = 226;
 
 type GridItem = {
   tab: keyof MainTabParamList;
@@ -53,6 +63,27 @@ export function HomeScreen() {
   useEffect(() => {
     if (userId && !loaded) fetchHistory(userId);
   }, [userId, loaded]);
+
+  // The companion's mood reads last night's sleep and recovery, so health data
+  // has to load here too, not only when TodayScreen opens.
+  const wearableConnected = useWearablesStore((s) => s.connected.length > 0);
+  useEffect(() => {
+    if (!userId) return;
+    const wearables = useWearablesStore.getState();
+    wearables.loadHistory(userId).catch(() => {});
+    if (wearableConnected && Health.isAvailable()) wearables.sync(userId);
+  }, [userId, wearableConnected]);
+
+  const avatar = useAvatar();
+  const [companionOpen, setCompanionOpen] = useState(false);
+  const introSeenAt = useAvatarStore((s) => s.introSeenAt);
+  // Until history is in, everyone looks like an unhatched egg. Drawing the card
+  // then would flash the wrong creature and celebrate a stage-up every launch.
+  const companionReady = loaded && useAvatarStore.persist.hasHydrated();
+  // This screen stays mounted under the rest of the Today stack: the pop-up
+  // and the card's celebrations must wait until it is the one being looked at.
+  const isFocused = useIsFocused();
+  const showIntro = isFocused && companionReady && !introSeenAt;
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -96,10 +127,30 @@ export function HomeScreen() {
           )}
         </View>
 
+        {companionReady ? (
+          <AvatarCard
+            avatar={avatar}
+            active={isFocused}
+            onPress={() => setCompanionOpen(true)}
+            style={{ marginHorizontal: 0, marginTop: Spacing.lg }}
+          />
+        ) : (
+          <View
+            style={{
+              height: COMPANION_PLACEHOLDER_HEIGHT,
+              marginTop: Spacing.lg,
+              backgroundColor: Colors.surface,
+              borderWidth: 1,
+              borderColor: Colors.border,
+              borderRadius: BorderRadius.xl,
+            }}
+          />
+        )}
+
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => navigation.navigate('TodayHome')}
-          style={{ marginTop: Spacing.lg, borderRadius: BorderRadius.xl, overflow: 'hidden' }}
+          style={{ marginTop: Spacing.md, borderRadius: BorderRadius.xl, overflow: 'hidden' }}
           accessibilityRole="button"
           accessibilityLabel="Daily workout"
         >
@@ -219,6 +270,8 @@ export function HomeScreen() {
           <Ionicons name="chevron-forward" size={18} color={Colors.muted} />
         </TouchableOpacity>
       </ScrollView>
+      <CompanionSheet visible={companionOpen} onClose={() => setCompanionOpen(false)} avatar={avatar} />
+      <CompanionIntro visible={showIntro} avatar={avatar} onDone={() => {}} />
     </SafeAreaView>
   );
 }

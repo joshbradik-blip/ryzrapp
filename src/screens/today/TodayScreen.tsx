@@ -28,10 +28,7 @@ import { TodayBento } from '../../components/today/TodayBento';
 import { WeekStrip } from '../../components/today/WeekStrip';
 import { InjuryRiskCard } from '../../components/today/InjuryRiskCard';
 import { ProgramSections } from '../../components/today/ProgramSections';
-import { useAvatar, useAvatarStore } from '../../store/avatarStore';
-import { CompanionArt } from '../../components/avatar/CompanionArt';
-import { CompanionIntro } from '../../components/avatar/CompanionIntro';
-import { CompanionSheet } from '../../components/avatar/CompanionSheet';
+import { useAvatar } from '../../store/avatarStore';
 import { fetchPrograms } from '../../lib/programs';
 import type { WorkoutProgram } from '../../types';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -74,14 +71,6 @@ export function TodayScreen() {
   const nutritionEntries = useNutritionStore((s) => s.entries);
   const riskSignals = useMemo(() => assessInjuryRisk(), [sets, injuries]);
   const [chatOpen, setChatOpen] = useState(false);
-  const [companionOpen, setCompanionOpen] = useState(false);
-  // The first-open pop-up waits for real history, so someone who already
-  // trains is never shown "hatches after your first workout".
-  const introSeenAt = useAvatarStore((s) => s.introSeenAt);
-  const showIntro = loaded && useAvatarStore.persist.hasHydrated() && !introSeenAt;
-  // After the user scrolls past the companion card it shrinks to a badge,
-  // giving the workout the space back.
-  const [collapsed, setCollapsed] = useState(false);
 
   // When the mood carries a nudge (a lighter day while recovering, a short
   // session after missed days), the session card offers that first. It never
@@ -262,11 +251,6 @@ export function TodayScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 96 }}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => {
-          const past = e.nativeEvent.contentOffset.y > 260;
-          if (past !== collapsed) setCollapsed(past);
-        }}
       >
         {/* Header */}
         <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -299,10 +283,9 @@ export function TodayScreen() {
           </View>
         </View>
 
-        {/* The companion, beside recovery readiness when a wearable has
-            synced. First on the page: it is the reason to come back, and the
-            session card sits right under it. */}
-        <TodayBento avatar={avatar} readiness={readiness} isPremium={isPremium} onOpenCompanion={() => setCompanionOpen(true)} />
+        {/* Recovery readiness, once a wearable has synced. The companion lives
+            on the launch screen (HomeScreen). */}
+        <TodayBento readiness={readiness} isPremium={isPremium} />
 
         {/* Predictive injury risk (shows only when a joint has an elevated signal) */}
         <InjuryRiskCard signals={riskSignals} />
@@ -558,60 +541,12 @@ export function TodayScreen() {
       )}
     </TouchableOpacity>
 
-    {/* The companion, shrunk to a badge once the card has scrolled away. */}
-    {collapsed && (
-      <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, right: 16 }} pointerEvents="box-none">
-        <TouchableOpacity
-          onPress={() => setCompanionOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`${avatar.name}. ${avatar.moodLine}`}
-          style={styles.companionBadge}
-        >
-          <CompanionArt
-            character={avatar.character.id}
-            stage={avatar.stage}
-            mood={avatar.mood}
-            glow={avatar.glow}
-            size={36}
-            radius={18}
-            animate={false}
-            gear={avatar.milestones.earned.map((m) => m.id)}
-          />
-          {avatar.moodInfo.streak > 0 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingRight: 6 }}>
-              <Ionicons name="flame" size={13} color={Colors.primary} />
-              <Text style={{ color: Colors.text, fontFamily: Fonts.monoBold, fontSize: 12 }}>{avatar.moodInfo.streak}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </SafeAreaView>
-    )}
-
     <CoachChatSheet visible={chatOpen} onClose={() => setChatOpen(false)} />
-    <CompanionSheet visible={companionOpen} onClose={() => setCompanionOpen(false)} avatar={avatar} />
-    <CompanionIntro visible={showIntro} avatar={avatar} onDone={() => {}} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  companionBadge: {
-    marginTop: 8,
-    minHeight: 44,
-    padding: 4,
-    borderRadius: 24,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    shadowColor: Colors.background,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.6,
-    shadowRadius: 10,
-    elevation: 8,
-  },
   coachFab: {
     position: 'absolute',
     bottom: 28,

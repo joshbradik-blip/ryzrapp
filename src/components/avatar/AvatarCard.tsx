@@ -14,18 +14,20 @@ import { CompanionMoment } from './CompanionMoment';
 interface Props {
   avatar: CompanionState;
   /**
-   * `row`: creature beside its text, full width (no wearable data).
-   * `tile`: creature on top, text below, filling a bento cell beside the
-   * readiness cells.
+   * `row`: creature beside its text, full width (the launch screen).
+   * `tile`: creature on top, text below, filling a bento cell.
    */
   variant?: 'row' | 'tile';
   /** Opens the avatar sheet. */
   onPress?: () => void;
+  /** False while the screen holding the card is covered by another. Moments
+   *  wait until it is back in view, and clear once it has been left. */
+  active?: boolean;
   style?: ViewStyle;
 }
 
 /**
- * The companion's home on the Today tab: the creature in today's mood, one
+ * The companion's home on the launch screen: the creature in today's mood, one
  * line from it, and a chip saying why ("4-day streak", "Slept 5h 40m").
  *
  * Moments are celebrated here rather than on a screen of their own — a
@@ -33,7 +35,7 @@ interface Props {
  * waking up after a break. The card already has the user's attention and the
  * creature is right there, so the moment lands without interrupting anyone.
  */
-export function AvatarCard({ avatar, variant = 'row', onPress, style }: Props) {
+export function AvatarCard({ avatar, variant = 'row', onPress, active = true, style }: Props) {
   const seenStage = useAvatarStore((s) => s.seenStage);
   const setSeenStage = useAvatarStore((s) => s.setSeenStage);
   const introSeenAt = useAvatarStore((s) => s.introSeenAt);
@@ -61,7 +63,15 @@ export function AvatarCard({ avatar, variant = 'row', onPress, style }: Props) {
 
   // Before the first-open pop-up has run, it owns the hatch; nothing here
   // may celebrate ahead of it.
-  const ready = !!introSeenAt;
+  const ready = !!introSeenAt && active;
+
+  useEffect(() => {
+    if (active) return;
+    setChange(null);
+    setMoment(null);
+    setUnlocked(null);
+    setWoke(false);
+  }, [active]);
 
   useEffect(() => {
     if (!ready || avatar.stage.index === seenStage) return;
