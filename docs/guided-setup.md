@@ -33,9 +33,9 @@ One answer can fill several fields; anything volunteered is not asked again.
 ## Sign-up screen
 
 Ryz greets people there. Google sign-in leads on Android. On iPhone email stays
-first: every Apple and Google attempt logged with an outcome from Oct to Dec
-2026 failed (`social_signin_failed`: `ERR_REQUEST_UNKNOWN` for Apple, "Unable to
-open Safari" for Google).
+first until Apple and Google sign-in are confirmed on a real phone. Most iPhone
+failures in the funnel look like App Review devices, not a bug: see
+`docs/social-sign-in-setup.md`.
 
 ## Check on real phones
 

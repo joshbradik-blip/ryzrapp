@@ -34,9 +34,9 @@ export function SignUpScreen({ navigation }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const { signUp, loading } = useAuthStore();
-  // Google leads on Android, where it works. On iPhone every Apple and Google
-  // attempt logged Oct-Dec 2026 failed (funnel_events social_signin_failed), so
-  // email stays first there until that is fixed.
+  // Google leads on Android, where it is proven. On iPhone email stays first
+  // until Apple and Google are confirmed on a real phone: the last real Apple
+  // sign-in was Sep 2026. See docs/social-sign-in-setup.md.
   const googleFirst = Platform.OS === 'android' && isGoogleSignInConfigured();
 
   const validate = () => {
