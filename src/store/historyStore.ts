@@ -18,7 +18,11 @@ import { getExerciseById } from '../constants/exercises';
 interface HistoryState {
   sessions: HistorySession[];
   sets: HistorySet[];
+  /** True once real history has arrived. Stays false when the first fetch
+   *  fails, so an empty list is never mistaken for "has never trained". */
   loaded: boolean;
+  /** The last fetch failed (offline, usually). Any earlier data is kept. */
+  failed: boolean;
   loading: boolean;
   fetchHistory: (userId: string) => Promise<void>;
 
@@ -50,6 +54,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
   sessions: [],
   sets: [],
   loaded: false,
+  failed: false,
   loading: false,
   currentStreak: 0,
   longestStreak: 0,
@@ -90,6 +95,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         sessions,
         sets,
         loaded: true,
+        failed: false,
         loading: false,
         currentStreak: current,
         longestStreak: longest,
@@ -102,8 +108,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         muscleHeatMap: muscleHeat(sets, muscleLookup),
       });
     } catch {
-      // Degrade silently — UI shows empty states rather than crashing.
-      set({ loading: false, loaded: true });
+      // Degrade silently — UI shows empty states rather than crashing. `loaded`
+      // is left alone: claiming success here turned the companion (and the
+      // home screen widget) back into an egg on every offline launch.
+      set({ loading: false, failed: true });
     }
   },
 }));

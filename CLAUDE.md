@@ -73,7 +73,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - All screens built and wired up
 - Auth flow: companion welcome (meet the buddies, pick one) → Sign Up / Login
 - Onboarding: 5-step flow → AI plan generation → buddy setup (widget + reminders, first time only) → Main tabs
-- Launch screen (`HomeScreen`, first screen of the Today tab): streak badge, companion avatar card, large tile per destination
+- Launch screen (`HomeScreen`, first screen of the Today tab): companion avatar card (carries the streak), large tile per destination
 - Today workout screen: recovery-readiness card (wearable HRV/RHR/sleep → `src/lib/readiness.ts`), injury-risk card (`src/lib/injuryRisk.ts`), workout card, real stat tiles, session tracking, rest timer, form coach, AI coach chat with voice input/output (`CoachChatSheet.tsx`)
 - Progress tab: training volume card, muscle-group heatmap, calendar heatmap, strength chart, PRs, body weight
 - Store tab: Premium subscription cards + Amazon gear storefront

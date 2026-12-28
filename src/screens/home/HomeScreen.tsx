@@ -17,7 +17,7 @@ import { Health } from '../../lib/health';
 import { AvatarCard } from '../../components/avatar/AvatarCard';
 import { CompanionIntro } from '../../components/avatar/CompanionIntro';
 import { CompanionSheet } from '../../components/avatar/CompanionSheet';
-import { Colors, Gradients, BorderRadius, Spacing } from '../../constants/theme';
+import { Colors, Fonts, Gradients, BorderRadius, Spacing } from '../../constants/theme';
 
 // The launch screen: the companion, then one large, legible tile per destination.
 //
@@ -55,14 +55,16 @@ export function HomeScreen() {
   const { profile } = useProfileStore();
   const todayWorkout = useWorkoutStore((s) => s.todayWorkout);
   const userId = useAuthStore((s) => s.session?.user?.id);
-  const { currentStreak, loaded, fetchHistory } = useHistoryStore();
+  const { loaded, failed, loading, fetchHistory } = useHistoryStore();
+  // This screen stays mounted under the rest of the Today stack.
+  const isFocused = useIsFocused();
 
   // TodayScreen used to be the landing screen and primed history on mount.
-  // Home sits in front of it now, so the streak would render 0 until the user
-  // tapped through. Same guarded pattern as WorkoutSessionScreen.
+  // Home sits in front of it now, and the companion needs history to draw. If
+  // a fetch failed, coming back to this screen tries again.
   useEffect(() => {
-    if (userId && !loaded) fetchHistory(userId);
-  }, [userId, loaded]);
+    if (userId && isFocused && !loaded) fetchHistory(userId);
+  }, [userId, loaded, isFocused]);
 
   // The companion's mood reads last night's sleep and recovery, so health data
   // has to load here too, not only when TodayScreen opens.
@@ -80,9 +82,7 @@ export function HomeScreen() {
   // Until history is in, everyone looks like an unhatched egg. Drawing the card
   // then would flash the wrong creature and celebrate a stage-up every launch.
   const companionReady = loaded && useAvatarStore.persist.hasHydrated();
-  // This screen stays mounted under the rest of the Today stack: the pop-up
-  // and the card's celebrations must wait until it is the one being looked at.
-  const isFocused = useIsFocused();
+  // The pop-up waits until this screen is the one being looked at.
   const showIntro = isFocused && companionReady && !introSeenAt;
 
   const hour = new Date().getHours();
@@ -107,24 +107,6 @@ export function HomeScreen() {
               {firstName || 'Welcome back'}
             </Text>
           </View>
-          {currentStreak > 0 && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                backgroundColor: Colors.surface,
-                borderWidth: 1,
-                borderColor: Colors.border,
-                borderRadius: BorderRadius.full,
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-              }}
-            >
-              <Ionicons name="flame" size={17} color={Colors.primary} />
-              <Text style={{ color: Colors.primary, fontSize: 18, fontWeight: '900' }}>{currentStreak}</Text>
-            </View>
-          )}
         </View>
 
         {companionReady ? (
@@ -135,8 +117,15 @@ export function HomeScreen() {
             style={{ marginHorizontal: 0, marginTop: Spacing.lg }}
           />
         ) : (
-          <View
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={!failed || loading}
+            onPress={() => userId && fetchHistory(userId)}
+            accessibilityRole={failed ? 'button' : undefined}
             style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: Spacing.lg,
               height: COMPANION_PLACEHOLDER_HEIGHT,
               marginTop: Spacing.lg,
               backgroundColor: Colors.surface,
@@ -144,7 +133,18 @@ export function HomeScreen() {
               borderColor: Colors.border,
               borderRadius: BorderRadius.xl,
             }}
-          />
+          >
+            {failed && (
+              <>
+                <Text style={{ color: Colors.text, fontFamily: Fonts.bold, fontSize: 16, textAlign: 'center' }}>
+                  {`${avatar.name} can't load right now`}
+                </Text>
+                <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 14, textAlign: 'center', marginTop: 4 }}>
+                  {loading ? 'Trying again…' : 'Your progress is safe. Check your connection and tap to try again.'}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
         )}
 
         <TouchableOpacity
