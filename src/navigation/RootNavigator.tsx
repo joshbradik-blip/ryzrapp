@@ -16,6 +16,8 @@ import * as SecureStore from 'expo-secure-store';
 import IntroScreen from '../screens/intro/IntroScreen';
 import { BuddySetupScreen } from '../screens/onboarding/BuddySetupScreen';
 import { useAvatarStore } from '../store/avatarStore';
+import { useSetupSync, useSetupSyncLifecycle } from '../store/setupSync';
+import { RestoreSetupScreen } from '../screens/onboarding/RestoreSetupScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -26,6 +28,9 @@ export function RootNavigator() {
   const { seen: introSeen, initSeen } = useIntroStore();
   const { initialize } = useSubscriptionStore();
   const setupPending = useAvatarStore((s) => s.setupPending);
+  const checkedFor = useSetupSync((s) => s.userId);
+  const syncStatus = useSetupSync((s) => s.status);
+  useSetupSyncLifecycle(session?.user ?? null, initialized);
 
   useEffect(() => {
     Promise.all([
@@ -97,7 +102,11 @@ export function RootNavigator() {
     if (fallback) useProfileStore.getState().setProfile({ name: fallback });
   }, [profile?.name, metaName]);
 
-  if (!initialized || introSeen === null) {
+  // A local check, no network: until it has run, the setup on this phone could
+  // belong to whoever was signed in before.
+  const unchecked = !!session && checkedFor !== session.user.id;
+
+  if (!initialized || introSeen === null || unchecked) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={Colors.primary} size="large" />
@@ -107,6 +116,8 @@ export function RootNavigator() {
 
   const showOnboarding = session && (!profile || !profile.onboarding_complete);
 
+  const restoring = showOnboarding && syncStatus !== 'ready';
+
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
       {!introSeen ? (
@@ -115,6 +126,8 @@ export function RootNavigator() {
         <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       ) : !session ? (
         <Stack.Screen name="Auth" component={AuthNavigator} />
+      ) : restoring ? (
+        <Stack.Screen name="RestoreSetup" component={RestoreSetupScreen} />
       ) : showOnboarding ? (
         <Stack.Screen name="Onboarding" component={OnboardingNavigator} />
       ) : setupPending ? (

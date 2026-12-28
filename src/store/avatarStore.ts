@@ -37,9 +37,8 @@ import { useSettingsStore } from './settingsStore';
 // creature's size can never drift out of step with the user's real training
 // log (and it survives a reinstall as soon as history loads).
 //
-// Visits are local-only for now by design: nothing here hits the network, so
-// the whole feature ships over OTA with no migration. If it earns its keep,
-// `openDays` is the one field worth moving to Supabase.
+// Nothing here hits the network. `setupSync` saves these fields with the rest
+// of the user's setup, so the companion follows them to a new phone.
 
 /** Day keys older than this are dropped. Two years of visits is ~730 short
  *  strings — a few KB — and keeping it bounded stops the persisted blob from

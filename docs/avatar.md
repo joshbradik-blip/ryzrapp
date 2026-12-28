@@ -174,7 +174,8 @@ The chosen character is stored alongside the open days. It is cosmetic only
 — so switching keeps every bit of progress, which is what the picker's copy
 promises.
 
-Open days are local-only, in AsyncStorage under `ryzr-avatar`, capped at the
+Open days are kept in AsyncStorage under `ryzr-avatar` and saved with the
+account's setup (`docs/account-setup.md`), capped at the
 most recent 730. Nothing here touches the network, so the feature ships over
 OTA with no migration.
 
@@ -318,15 +319,9 @@ Two things in `RyzrPet` are easy to break:
   throughout; scale to 512, then `scripts/key-stage-clips.py` (not the rebake:
   shell fragments enclose background it cannot reach) → check start, burst
   and end frames → uploader.
-- No Supabase sync. Open days live only on the device, so a reinstall loses
-  them (workout days survive, via history). If the feature earns its keep,
-  `openDays` is the one field worth moving to a table — and per the migration
-  rule in `CLAUDE.md`, that migration must grant the Data API roles.
-- The name, like the character, is local-only.
+- The name and character are saved with the account's setup.
 - The procedural fallback has no per-character variants, so an un-generated
   Brawler or Runner looks like a Flow.
-- The chosen character is local-only too, so it does not follow the user to a
-  new device — it resets to `flow`.
 - No image prefetching. Art loads on first view and is then cached by the
   platform image cache; the procedural pet covers the gap.
 - No remote kill switch. Add an `app_config` flag if it needs one.

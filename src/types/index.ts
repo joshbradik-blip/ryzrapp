@@ -185,6 +185,7 @@ export type RootStackParamList = {
   Intro: undefined;
   Auth: undefined;
   ResetPassword: undefined;
+  RestoreSetup: undefined;
   Onboarding: undefined;
   BuddySetup: { from?: 'onboarding' | 'profile' } | undefined;
   // Params let a deep link (the home screen widget's ryzr://today) pick a tab.
