@@ -31,6 +31,32 @@ export class SocialAuthCancelled extends Error {
   }
 }
 
+/**
+ * The phone could not open the provider's sign-in at all, so trying again will
+ * not help and the user needs another way in. Two known shapes on iPhone:
+ *
+ *  - Apple error 1000 (ERR_REQUEST_UNKNOWN): most often no Apple Account is
+ *    signed in on the phone. App Review devices are like this.
+ *  - Google "Unable to open Safari": iOS refused to open the web sign-in sheet,
+ *    for example under Guided Access. App Review devices do this too.
+ *
+ * Keeps the provider's own code and message for the funnel.
+ */
+export class SocialAuthUnavailable extends Error {
+  readonly code: string;
+  readonly providerMessage: string;
+  constructor(provider: 'apple' | 'google', code: string, providerMessage: string) {
+    super(
+      provider === 'apple'
+        ? "Sign in with Apple isn't available on this iPhone right now. Please use your email and a password instead, or check that you're signed in to your Apple Account in Settings."
+        : "Google sign-in isn't available on this iPhone right now. Please use your email and a password instead.",
+    );
+    this.name = 'SocialAuthUnavailable';
+    this.code = code;
+    this.providerMessage = providerMessage;
+  }
+}
+
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 
@@ -79,6 +105,7 @@ export async function signInWithApple(): Promise<void> {
     });
   } catch (e: any) {
     if (e?.code === 'ERR_REQUEST_CANCELED') throw new SocialAuthCancelled(String(e.code));
+    if (e?.code === 'ERR_REQUEST_UNKNOWN') throw new SocialAuthUnavailable('apple', e.code, String(e?.message ?? ''));
     throw e;
   }
 
@@ -136,6 +163,9 @@ export async function signInWithGoogle(): Promise<void> {
     if (e?.code === statusCodes.SIGN_IN_CANCELLED) throw new SocialAuthCancelled(String(e.code));
     if (e?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
       throw new Error('Google Play Services is unavailable or out of date on this device.');
+    }
+    if (Platform.OS === 'ios' && /unable to open safari/i.test(String(e?.message ?? ''))) {
+      throw new SocialAuthUnavailable('google', String(e?.code ?? 'none'), String(e.message));
     }
     throw e;
   }

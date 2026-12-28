@@ -109,7 +109,7 @@ const META_STANDARD_EVENTS: Partial<Record<FunnelStep, string>> = {
 
 const DEVICE_ID_KEY = 'ryzr_anon_device_id';
 
-let cachedDeviceId: string | null = null;
+let deviceId: Promise<string> | null = null;
 /** Steps already sent this launch — keeps screen re-mounts from inflating counts. */
 const sentThisSession = new Set<FunnelStep>();
 
@@ -121,22 +121,29 @@ function randomId(): string {
   ].join('-');
 }
 
-/** Stable per-install id so pre-signup steps can be tied to the same person. */
-async function getDeviceId(): Promise<string> {
-  if (cachedDeviceId) return cachedDeviceId;
+/**
+ * Stable per-install id so pre-signup steps can be tied to the same person.
+ * One shared promise: a first launch logs several steps at once, and separate
+ * reads each found no id and made their own, counting one install as two.
+ */
+function getDeviceId(): Promise<string> {
+  deviceId ??= loadDeviceId();
+  return deviceId;
+}
+
+async function loadDeviceId(): Promise<string> {
   try {
     let id = await SecureStore.getItemAsync(DEVICE_ID_KEY);
     if (!id) {
       id = randomId();
       await SecureStore.setItemAsync(DEVICE_ID_KEY, id);
     }
-    cachedDeviceId = id;
+    return id;
   } catch {
     // SecureStore unavailable — an in-memory id still keeps this launch
     // internally consistent, which is enough to see step-to-step drop-off.
-    cachedDeviceId = cachedDeviceId ?? randomId();
+    return randomId();
   }
-  return cachedDeviceId;
 }
 
 /**
