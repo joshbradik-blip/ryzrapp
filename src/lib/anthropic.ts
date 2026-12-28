@@ -1,3 +1,4 @@
+import { buildExtractionPrompt, parseExtraction, readLocally, type SetupDraft, type StepId } from './guidedSetup';
 import { supabase } from './supabase';
 import { UserProfile, Injury, SchedulePrefs, Goal, Workout } from '../types';
 import { EXERCISES } from '../constants/exercises';
@@ -729,6 +730,23 @@ If there is no food or drink, return {"items":[]}.`,
   }, 'nutrition_text');
 
   return coerceFoodItems(data.content?.[0]?.text ?? '{}');
+}
+
+/**
+ * Reads one answer from Coach Ryz's guided setup into profile fields. Haiku,
+ * for speed. Throws on a network failure, so the screen can tell "didn't
+ * understand" from "couldn't reach the server".
+ */
+export async function readSetupAnswer(step: StepId, said: string, draft: SetupDraft, editing = false): Promise<Partial<SetupDraft>> {
+  const local = readLocally(step, said, draft, editing);
+  if (local) return local;
+  const data = await callAnthropic({
+    model: 'claude-haiku-4-5-20251001',
+    max_tokens: 700,
+    temperature: 0,
+    messages: [{ role: 'user', content: buildExtractionPrompt(step, said, draft, editing) }],
+  }, 'guided_setup');
+  return parseExtraction(data.content?.[0]?.text ?? '');
 }
 
 const PHOTO_NUTRITION_PROMPT = `You estimate nutrition from a photo of a meal. Work in steps so results are consistent: identify each food, estimate its WEIGHT, and name it the way the USDA FoodData Central database would. The app looks the food up in USDA data and computes totals — do NOT multiply anything yourself.

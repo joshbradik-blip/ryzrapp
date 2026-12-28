@@ -44,6 +44,14 @@ export type FunnelStep =
   // Static-plan payoff — the free tier's activation moment
   | 'static_plan_ready_viewed'
   | 'static_plan_started'
+  // Coach Ryz's guided setup (props: step, how)
+  | 'guided_setup_viewed'
+  | 'guided_setup_answered'
+  | 'guided_setup_missed'
+  | 'guided_setup_mic_denied'
+  | 'guided_setup_typed_instead'
+  | 'guided_setup_review_viewed'
+  | 'guided_setup_confirmed'
   // Onboarding questionnaire
   | 'onboarding_basics_viewed'
   | 'onboarding_injuries_viewed'

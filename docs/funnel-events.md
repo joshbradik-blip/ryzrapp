@@ -20,8 +20,15 @@ Measures where people fall out between installing RYZR and actually training.
 | `login_completed` | Existing user signed in |
 | `social_signin_started` | Tapped Continue with Apple/Google — `props.provider`, `props.context` |
 | `social_signin_completed` | Provider sign-in produced a Supabase session — same props |
-| `plan_choice_viewed` | Plan-choice screen (Full Gym / Bodyweight / Custom Workout) |
-| `plan_choice_selected` | Tapped one of the three — `props.choice` is `full_gym` / `bodyweight` / `custom` |
+| `plan_choice_viewed` | Plan-choice screen (Coach Ryz / typed form / Quick Start) |
+| `plan_choice_selected` | Tapped one — `props.choice` is `guided` (Coach Ryz) / `custom` (typed form) / `full_gym` / `bodyweight` |
+| `guided_setup_viewed` | **Guided path.** Coach Ryz's setup opened |
+| `guided_setup_answered` | He took an answer — `props.step`, `props.how` (`voice` / `typed` / `tap`). Repeats |
+| `guided_setup_missed` | He couldn't use an answer — same props. Repeats |
+| `guided_setup_mic_denied` | Microphone refused or unavailable |
+| `guided_setup_typed_instead` | Left for the typed form — `props.step` is where. Can repeat |
+| `guided_setup_review_viewed` | Reached "Did I get this right?" |
+| `guided_setup_confirmed` | Said yes; `plan_generation_started` follows |
 | `static_plan_ready_viewed` | **Free path.** Plan-ready screen — `props.choice` is the plan they got |
 | `static_plan_started` | **Free path.** Tapped Start training — same props. End of the free funnel |
 | `premium_prompt_shown` | A free user tapped a premium feature and saw the "Premium feature" prompt — `props.source` is the feature. They may dismiss it or tap View Premium |

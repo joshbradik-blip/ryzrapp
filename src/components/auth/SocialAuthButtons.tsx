@@ -18,6 +18,8 @@ interface Props {
   context: 'login' | 'signup';
   /** Disables both buttons while the email/password form is busy. */
   disabled?: boolean;
+  /** `top` leads the form, with the divider underneath pointing at email. */
+  placement?: 'top' | 'bottom';
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * Renders nothing at all when neither provider is available on this build, so
  * an unconfigured build simply falls back to email + password.
  */
-export function SocialAuthButtons({ context, disabled }: Props) {
+export function SocialAuthButtons({ context, disabled, placement = 'bottom' }: Props) {
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
   const { signInWithApple, signInWithGoogle } = useAuthStore();
@@ -85,23 +87,27 @@ export function SocialAuthButtons({ context, disabled }: Props) {
 
   const locked = !!busy || !!disabled;
 
+  const top = placement === 'top';
+  const divider = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: top ? 24 : 0, marginBottom: 20 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
+      <Text
+        style={{
+          color: Colors.muted,
+          fontSize: 13,
+          fontWeight: '600',
+          marginHorizontal: 12,
+        }}
+      >
+        {top ? 'or use your email' : 'or continue with'}
+      </Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
+    </View>
+  );
+
   return (
-    <View style={{ marginTop: 24 }}>
-      {/* "or" divider */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
-        <Text
-          style={{
-            color: Colors.muted,
-            fontSize: 13,
-            fontWeight: '600',
-            marginHorizontal: 12,
-          }}
-        >
-          or continue with
-        </Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: Colors.border }} />
-      </View>
+    <View style={{ marginTop: top ? 0 : 24 }}>
+      {!top && divider}
 
       {appleAvailable && (
         <View
@@ -149,6 +155,7 @@ export function SocialAuthButtons({ context, disabled }: Props) {
           </SocialButtonShell>
         </TouchableOpacity>
       )}
+      {top && divider}
     </View>
   );
 }

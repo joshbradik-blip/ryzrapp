@@ -17,6 +17,10 @@ export const TRAINER_VOICES: TrainerVoice[] = [
   { id: 'ErXwobaYiN019PkySvjV', name: 'Antoni', persona: 'Smooth, confident' },
 ];
 
+/** Coach Ryz's own voice in guided setup. Fixed rather than the user's pick:
+ *  it is the character's voice, and setup runs before anyone has chosen one. */
+export const COACH_RYZ_VOICE_ID = 'pNInz6obpgDQGcFmaJgB';
+
 /** Short line used to preview a voice in the picker. */
 export const VOICE_PREVIEW_LINE = "Let's get to work — three more reps, you've got this.";
 

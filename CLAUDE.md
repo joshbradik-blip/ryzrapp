@@ -59,6 +59,10 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - Fallback is procedural `react-native-svg` in `src/components/avatar/RyzrPet.tsx`. Its gradient ids must stay unique per instance (`useId`) — SVG ids are document-global and a shared id makes every pet render in the first one's colours. It draws the Flow shape for all three characters, so generate Flow's art first. Full notes: `docs/avatar.md`
 - Home screen widget (iOS small+medium, Android 2x2+4x2), free, tap opens `ryzr://today`. The app writes a snapshot (`src/lib/avatarWidget.ts`: stills + last workout day + the mood ladder) so the widget dims on its own while the app is closed; stills only, never clips. iOS is SwiftUI in `targets/avatar-widget/` (`@bacons/apple-targets`, App Group `group.com.ryzr.app`), Android is `src/widgets/` (`react-native-android-widget`). Native: needs a new build, not OTA. Full notes: `docs/avatar-widget.md`
 
+## Coach Ryz guided setup
+- `GuidedSetupScreen` asks one question at a time, aloud and on screen; the user talks, taps or types, then confirms everything before it is saved. Same fields and same `GeneratingPlan` as the typed form. Logic is pure TS in `src/lib/guidedSetup.ts` (`npm run test:setup`); its ids must match the typed screens (the test checks). Haiku reads answers (`readSetupAnswer`, feature `guided_setup`) but only reports what it heard: conversion, range checks and matching happen in code
+- **Injuries are safety-critical**: always asked even if volunteered, never shrink during the conversation, removable only from the review. Remote off switch: `app_config.guided_setup_enabled` = false. Full notes: `docs/guided-setup.md`
+
 ## Cost telemetry
 - Every Claude call writes a row to the Supabase `api_usage` table via `logUsage()` in `src/lib/usage.ts`, called from the `callAnthropic`/`callWorkoutCoach` choke points in `src/lib/anthropic.ts`. Each call site passes a stable `feature` label — renaming one splits its history. Cost maths lives in `src/lib/usageCost.ts` (pure TS, no imports, `npm run test:usage`); `PRICING` there is hardcoded and must be kept in step with published rates. Queries to read it: `docs/api-cost.md`
 
@@ -72,7 +76,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 ## Current state
 - All screens built and wired up
 - Auth flow: companion welcome (meet the buddies, pick one) → Sign Up / Login
-- Onboarding: 5-step flow → AI plan generation → buddy setup (widget + reminders, first time only) → Main tabs
+- Onboarding: plan choice → Coach Ryz guided setup (`GuidedSetupScreen`, the main path; talk, tap or type), the typed 5-step form, or Quick Start → AI plan generation → buddy setup (widget + reminders, first time only) → Main tabs
 - Launch screen (`HomeScreen`, first screen of the Today tab): companion avatar card (carries the streak), large tile per destination
 - Today workout screen: recovery-readiness card (wearable HRV/RHR/sleep → `src/lib/readiness.ts`), injury-risk card (`src/lib/injuryRisk.ts`), workout card, real stat tiles, session tracking, rest timer, form coach, AI coach chat with voice input/output (`CoachChatSheet.tsx`)
 - Progress tab: training volume card, muscle-group heatmap, calendar heatmap, strength chart, PRs, body weight

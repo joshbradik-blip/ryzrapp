@@ -200,6 +200,7 @@ export type AuthStackParamList = {
 export type OnboardingStackParamList = {
   PlanChoice: undefined;
   PlanReady: { choice: 'full_gym' | 'bodyweight' };
+  GuidedSetup: undefined;
   ProfileBasics: undefined;
   Injuries: undefined;
   Schedule: undefined;

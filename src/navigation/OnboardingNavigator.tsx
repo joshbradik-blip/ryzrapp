@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { OnboardingStackParamList } from '../types';
 import { PlanChoiceScreen } from '../screens/onboarding/PlanChoiceScreen';
 import { PlanReadyScreen } from '../screens/onboarding/PlanReadyScreen';
+import { GuidedSetupScreen } from '../screens/onboarding/GuidedSetupScreen';
 import { ProfileBasicsScreen } from '../screens/onboarding/ProfileBasicsScreen';
 import { InjuriesScreen } from '../screens/onboarding/InjuriesScreen';
 import { ScheduleScreen } from '../screens/onboarding/ScheduleScreen';
@@ -22,6 +23,7 @@ export function OnboardingNavigator() {
     >
       <Stack.Screen name="PlanChoice" component={PlanChoiceScreen} />
       <Stack.Screen name="PlanReady" component={PlanReadyScreen} />
+      <Stack.Screen name="GuidedSetup" component={GuidedSetupScreen} />
       <Stack.Screen name="ProfileBasics" component={ProfileBasicsScreen} />
       <Stack.Screen name="Injuries" component={InjuriesScreen} />
       <Stack.Screen name="Schedule" component={ScheduleScreen} />

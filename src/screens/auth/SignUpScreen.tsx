@@ -16,7 +16,9 @@ import { Input } from '../../components/ui/Input';
 import { SocialAuthButtons } from '../../components/auth/SocialAuthButtons';
 import { useAuthStore } from '../../store/authStore';
 import { setPendingReferralCode } from '../../lib/referrals';
-import { Colors } from '../../constants/theme';
+import { isGoogleSignInConfigured } from '../../lib/socialAuth';
+import { CoachRyzPortrait } from '../../components/onboarding/CoachRyzPortrait';
+import { Colors, Fonts } from '../../constants/theme';
 import { logFunnelStep, useFunnelStep } from '../../lib/funnel';
 
 type Props = {
@@ -32,6 +34,10 @@ export function SignUpScreen({ navigation }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const { signUp, loading } = useAuthStore();
+  // Google leads on Android, where it works. On iPhone every Apple and Google
+  // attempt logged Oct-Dec 2026 failed (funnel_events social_signin_failed), so
+  // email stays first there until that is fixed.
+  const googleFirst = Platform.OS === 'android' && isGoogleSignInConfigured();
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -71,9 +77,16 @@ export function SignUpScreen({ navigation }: Props) {
           <Text style={{ fontSize: 32, fontWeight: '900', color: Colors.text, marginBottom: 8 }}>
             Create account
           </Text>
-          <Text style={{ color: Colors.textSecondary, fontSize: 16, marginBottom: 40 }}>
-            Start your personalized training journey.
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 28 }}>
+            <CoachRyzPortrait size={64} />
+            <Text style={{ flex: 1, color: Colors.text, fontFamily: Fonts.medium, fontSize: 16, lineHeight: 22 }}>
+              {googleFirst
+                ? "I'm Coach Ryz. Quickest way in is your Google account, with no new password. Then I'll help you set up."
+                : "I'm Coach Ryz. Make your account here, then I'll help you set up the rest."}
+            </Text>
+          </View>
+
+          {googleFirst && <SocialAuthButtons context="signup" disabled={loading} placement="top" />}
 
           <Input
             label="Your name"
@@ -117,7 +130,7 @@ export function SignUpScreen({ navigation }: Props) {
             />
           </View>
 
-          <SocialAuthButtons context="signup" disabled={loading} />
+          {!googleFirst && <SocialAuthButtons context="signup" disabled={loading} />}
 
           <Text
             style={{
