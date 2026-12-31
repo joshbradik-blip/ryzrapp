@@ -17,6 +17,8 @@ import { Health } from '../../lib/health';
 import { AvatarCard } from '../../components/avatar/AvatarCard';
 import { CompanionIntro } from '../../components/avatar/CompanionIntro';
 import { CompanionSheet } from '../../components/avatar/CompanionSheet';
+import { FeaturedGearPopup } from '../../components/store/FeaturedGearPopup';
+import { localDayKey } from '../../lib/nutrition';
 import { Colors, Fonts, Gradients, BorderRadius, Spacing } from '../../constants/theme';
 
 // The launch screen: the companion, then one large, legible tile per destination.
@@ -84,6 +86,11 @@ export function HomeScreen() {
   const companionReady = loaded && useAvatarStore.persist.hasHydrated();
   // The pop-up waits until this screen is the one being looked at.
   const showIntro = isFocused && companionReady && !introSeenAt;
+  // Never on the day someone meets their companion, and never over its sheet:
+  // iOS drops a second modal that opens on top of another.
+  const canShowGear =
+    isFocused && companionReady && !companionOpen &&
+    !!introSeenAt && localDayKey(new Date(introSeenAt)) !== localDayKey();
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -272,6 +279,7 @@ export function HomeScreen() {
       </ScrollView>
       <CompanionSheet visible={companionOpen} onClose={() => setCompanionOpen(false)} avatar={avatar} />
       <CompanionIntro visible={showIntro} avatar={avatar} onDone={() => {}} />
+      <FeaturedGearPopup enabled={canShowGear} />
     </SafeAreaView>
   );
 }

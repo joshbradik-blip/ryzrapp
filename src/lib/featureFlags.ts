@@ -29,6 +29,8 @@ export interface FeatureFlags {
   /** Coach Ryz's talk-or-tap setup as the main path on PlanChoice. Off puts
    *  the typed questionnaire back as the custom path. */
   guidedSetup: boolean;
+  /** Once-a-day featured product pop-up on the Today tab (FeaturedGearPopup). */
+  todayGearPopup: boolean;
 }
 
 const DEFAULTS: FeatureFlags = {
@@ -36,6 +38,7 @@ const DEFAULTS: FeatureFlags = {
   formCoachNativeTracker: true,
   postWorkoutAds: true,
   guidedSetup: true,
+  todayGearPopup: true,
 };
 
 /** `app_config.key` for each flag. */
@@ -44,6 +47,7 @@ const REMOTE_KEYS: Record<keyof FeatureFlags, string> = {
   formCoachNativeTracker: 'form_coach_native_tracker',
   postWorkoutAds: 'post_workout_ads_enabled',
   guidedSetup: 'guided_setup_enabled',
+  todayGearPopup: 'today_gear_popup_enabled',
 };
 
 const CACHE_KEY = 'feature_flags_v1';
