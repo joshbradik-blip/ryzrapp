@@ -1,8 +1,10 @@
-// Featured product pop-up on the Today tab: one affiliate pick, at most once a
-// day per device.
+// Gear pop-up on the Today tab: a different Store product each day, at most
+// once a day per device.
 //
-// - Name and text come from the product's gear_products row, so hiding or
-//   rewording it in the Table Editor applies here too.
+// - Walks the active gear_products rows in Store order, starting from
+//   FIRST_POPUP_ASIN, then loops. It moves on only when one is shown, so days
+//   away never skip a product. Adding, hiding or rewording a row in the Table
+//   Editor applies here too.
 // - Remote off switch: app_config.today_gear_popup_enabled = false.
 // - Offline or no active row: nothing shows, and the day isn't used up.
 
@@ -12,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { BorderRadius, Colors, Fonts } from '../../constants/theme';
 import { supabase } from '../../lib/supabase';
-import { FEATURED_ASIN, openAmazonProduct } from '../../lib/gear';
+import { FIRST_POPUP_ASIN, openAmazonProduct } from '../../lib/gear';
 import { useFeatureFlags } from '../../lib/featureFlags';
 import { localDayKey } from '../../lib/nutrition';
 import { GearArtwork, GEAR_IMAGE_DISCLAIMER } from '../ui/GearArtwork';
@@ -26,7 +28,27 @@ interface FeaturedProduct {
   icon: keyof typeof Ionicons.glyphMap;
 }
 
-const LAST_SHOWN_KEY = 'today_gear_popup_day_v1';
+const LAST_SHOWN_KEY = 'today_gear_popup_last_v1';
+
+interface LastShown {
+  day: string;
+  asin: string;
+}
+
+function parseLastShown(raw: string | null): LastShown | null {
+  try {
+    return raw ? (JSON.parse(raw) as LastShown) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The product after the last one shown; the starting one if that's unknown or gone. */
+function nextProduct(products: FeaturedProduct[], lastAsin?: string): FeaturedProduct {
+  const last = products.findIndex((p) => p.asin === lastAsin);
+  if (last >= 0) return products[(last + 1) % products.length];
+  return products.find((p) => p.asin === FIRST_POPUP_ASIN) ?? products[0];
+}
 
 /** `enabled`: the Today tab is on screen and nothing else is covering it. */
 export function FeaturedGearPopup({ enabled }: { enabled: boolean }) {
@@ -42,18 +64,19 @@ export function FeaturedGearPopup({ enabled }: { enabled: boolean }) {
     const maybeShow = async () => {
       try {
         const today = localDayKey();
-        if ((await AsyncStorage.getItem(LAST_SHOWN_KEY)) === today) return;
+        const last = parseLastShown(await AsyncStorage.getItem(LAST_SHOWN_KEY));
+        if (last?.day === today) return;
         const { data } = await supabase
           .from('gear_products')
           .select('name, description, asin, icon')
-          .eq('asin', FEATURED_ASIN)
           .eq('is_active', true)
-          .maybeSingle();
+          .order('sort_order', { ascending: true });
         // The user may have moved on while this loaded.
-        if (!active || !data) return;
-        setProduct(data as FeaturedProduct);
+        if (!active || !data || data.length === 0) return;
+        const next = nextProduct(data as FeaturedProduct[], last?.asin);
+        setProduct(next);
         setVisible(true);
-        await AsyncStorage.setItem(LAST_SHOWN_KEY, today);
+        await AsyncStorage.setItem(LAST_SHOWN_KEY, JSON.stringify({ day: today, asin: next.asin }));
       } catch {
         // Never let a promo get in the way of the screen.
       }

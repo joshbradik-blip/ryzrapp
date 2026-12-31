@@ -10,8 +10,8 @@ export const AMAZON_ASSOCIATE_TAG = 'valenversary-20';
 /** `gear_products.section` for the post-workout supplement/recovery picks. */
 export const REFUEL_SECTION = 'Recovery & Fuel';
 
-/** The product featured in the once-a-day pop-up on the Today tab. */
-export const FEATURED_ASIN = 'B00GL2HMES'; // Creatine Monohydrate
+/** The product the daily Today tab pop-up starts with; the rest follow in Store order. */
+export const FIRST_POPUP_ASIN = 'B00GL2HMES'; // Creatine Monohydrate
 
 // Links made in Amazon Associates (SiteStripe) for a specific product, used in
 // place of the generated one. They already carry the tag above.

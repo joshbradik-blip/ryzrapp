@@ -29,7 +29,7 @@ export interface FeatureFlags {
   /** Coach Ryz's talk-or-tap setup as the main path on PlanChoice. Off puts
    *  the typed questionnaire back as the custom path. */
   guidedSetup: boolean;
-  /** Once-a-day featured product pop-up on the Today tab (FeaturedGearPopup). */
+  /** Daily gear pop-up, a different product each day, on the Today tab (FeaturedGearPopup). */
   todayGearPopup: boolean;
 }
 
