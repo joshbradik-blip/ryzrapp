@@ -14,7 +14,8 @@ import { getExerciseById } from '../../constants/exercises';
 import { useSubscriptionStore } from '../../store/subscriptionStore';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { exerciseImageUrl, exerciseVideoUrl } from '../../lib/exerciseMedia';
-import { supportsFormCoach } from '../../lib/pose/coverage';
+import { supportsVideoFormReview } from '../../lib/videoFormReview';
+import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
 import { ExerciseHero } from '../../components/workout/ExerciseHero';
 import { SectionLabel } from '../../components/ui/SectionLabel';
 import { Colors } from '../../constants/theme';
@@ -38,6 +39,7 @@ const MUSCLE_COLORS: Record<string, string> = {
 
 export function ExerciseDetailScreen({ navigation, route }: Props) {
   const formCoachEnabled = useFormCoachEnabled();
+  const promptPremium = usePremiumPrompt();
   const { exerciseId, workoutId, workoutExerciseId } = route.params;
   // getExerciseById only knows the curated 30. Swapped-in ExerciseDB exercises
   // live in the active plan, so fall back to searching the workout store.
@@ -218,15 +220,15 @@ export function ExerciseDetailScreen({ navigation, route }: Props) {
           </TouchableOpacity>
           )}
 
-          {/* Form Coach CTA — hidden on mobility work the pipeline cannot score. */}
-          {formCoachEnabled && supportsFormCoach(exercise) && (
+          {/* Form Coach CTA — recorded video review, only on exercises the server can score. */}
+          {formCoachEnabled && supportsVideoFormReview(exercise.id) && (
             <TouchableOpacity
               onPress={() => {
                 if (!isPremium) {
-                  Alert.alert('Premium Feature', 'Upgrade to RYZR Premium for the AI Form Coach.');
+                  promptPremium('Form Coach');
                   return;
                 }
-                navigation.navigate('FormCoach', { exerciseId: exercise.id, exerciseName: exercise.name });
+                navigation.navigate('VideoFormReview', { exerciseId: exercise.id });
               }}
               style={{
                 backgroundColor: isPremium ? Colors.primary + '22' : Colors.surface2,
@@ -249,7 +251,7 @@ export function ExerciseDetailScreen({ navigation, route }: Props) {
                   Check My Form
                 </Text>
                 <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }}>
-                  {isPremium ? 'Live AI feedback with your camera' : 'Premium feature — upgrade to unlock'}
+                  {isPremium ? 'Record or upload a set and get a form cue' : 'Premium feature — upgrade to unlock'}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={isPremium ? Colors.primary : Colors.muted} />

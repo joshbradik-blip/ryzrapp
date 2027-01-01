@@ -244,7 +244,9 @@ export type TodayStackParamList = {
   // plan, so neither getExerciseById nor the workout store knows it.
   ExerciseDetail: { exerciseId: string; workoutId?: string; workoutExerciseId?: string; exercise?: Exercise };
   SubstituteExercise: { exerciseId: string; workoutId: string; workoutExerciseId: string };
+  /** Retired live camera coach. Not registered in TodayNavigator. */
   FormCoach: { exerciseId: string; exerciseName: string };
+  VideoFormReview: { exerciseId: string };
   WorkoutComplete: { sessionId: string };
   // Predesigned programs (src/lib/programs.ts). The category screen lists one
   // section in full; the detail screen starts a program.

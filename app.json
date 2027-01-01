@@ -26,7 +26,7 @@
       "appleTeamId": "587Y9CJHXN",
       "buildNumber": "42",
       "infoPlist": {
-        "NSCameraUsageDescription": "RYZR uses your camera to analyze your workout form in real-time.",
+        "NSCameraUsageDescription": "RYZR uses your camera to record workout clips for form review and to take photos you choose to add.",
         "NSMicrophoneUsageDescription": "RYZR uses audio for voice coaching feedback.",
         "NSPhotoLibraryUsageDescription": "RYZR can save workout clips to your photo library.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -89,7 +89,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "RYZR uses your camera to analyze your workout form in real-time."
+          "cameraPermission": "RYZR uses your camera to record workout clips for form review and to take photos you choose to add."
         }
       ],
       [
@@ -105,7 +105,7 @@
       [
         "react-native-vision-camera",
         {
-          "cameraPermissionText": "RYZR uses your camera to analyze your workout form in real-time.",
+          "cameraPermissionText": "RYZR uses your camera to record workout clips for form review and to take photos you choose to add.",
           "enableMicrophonePermission": false,
           "enableLocation": false,
           "enableFrameProcessors": true

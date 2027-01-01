@@ -1,5 +1,28 @@
 # Form Coach — architecture
 
+## What ships: recorded video review
+
+The Form Coach in the app is **video submission**, not a live camera. On a
+supported exercise, "Check My Form" opens `VideoFormReviewScreen`: record or
+choose a 2–20 second clip, preview it, submit it, get one cue back.
+
+- `src/lib/videoFormReview.ts` — supported exercise ids, clip limits, upload.
+  Its list must match `REVIEW_EXERCISES` in `services/form-review/analyze.ts`.
+- `services/form-review/` — the server (hosted separately, not an Edge
+  Function). It imports `src/lib/pose/`, so a change there only reaches users
+  once the server is redeployed. Setup: its README.
+- `EXPO_PUBLIC_FORM_REVIEW_URL` (EAS production environment) points the app at
+  it. Unset hides Form Coach everywhere. `form_coach_enabled` is still the
+  remote off switch.
+
+The live coach described below never tracked reliably on real devices.
+`FormCoachScreen` is no longer registered in `TodayNavigator` and nothing opens
+it; `form_coach_native_tracker` only affects that screen. Don't re-link it.
+
+# Retired: the live coach
+
+The pipeline notes still apply to `src/lib/pose/`, which the server uses.
+
 ## Why this was rebuilt
 
 The original Form Coach took a JPEG every two seconds, sent it to a vision

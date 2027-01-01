@@ -1,7 +1,7 @@
 # RYZR — Claude Code Instructions
 
 ## Project overview
-RYZR is a React Native + Expo workout app with AI-generated training plans, a real-time camera-based Form Coach, social features, and an in-app store.
+RYZR is a React Native + Expo workout app with AI-generated training plans, a Form Coach that reviews recorded video clips, social features, and an in-app store.
 
 ## Tech stack
 - **Framework**: React Native + Expo SDK 54
@@ -11,7 +11,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 - **Backend**: Supabase (auth + postgres + storage) — see `src/lib/supabase.ts`
 - **Styling**: Inline StyleSheet objects (dark theme, no NativeWind classes in JSX yet)
 - **AI**: Anthropic Claude API — `claude-sonnet-4-6` for plans, `claude-haiku-4-5-20251001` for form feedback
-- **Form Coach**: on-device pose pipeline in `src/lib/pose/` (keypoints → rep detection → deterministic form rules). Pure TS, no RN imports, tested via `npm run test:pose`. Keypoints come from `modules/ryzr-pose` (Apple Vision / ML Kit), falling back to MoveNet. Remote switches in the Supabase `app_config` table. See `docs/form-coach.md`.
+- **Form Coach**: recorded video review (`VideoFormReviewScreen`) — the user records or picks a 2–20s clip and submits it to `services/form-review/` (hosted separately, URL in `EXPO_PUBLIC_FORM_REVIEW_URL`), five exercises only. **Not live**: the old live camera `FormCoachScreen` is retired and unregistered; never link it again. The server reuses the pose rules in `src/lib/pose/` (pure TS, `npm run test:pose`; server tests `npm run test:review`). Remote off switch: `app_config.form_coach_enabled`. See `docs/form-coach.md`.
 - **Subscriptions**: RevenueCat (`react-native-purchases`) — configure keys in `src/store/subscriptionStore.ts`
 - **Camera**: `expo-camera`
 - **Voice**: `expo-speech` (TTS, on-device) + `expo-speech-recognition` (STT, on-device, native module — requires a new native build to ship, does NOT work via EAS Update/OTA)
@@ -38,7 +38,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a re
 
 ## Premium vs free
 - **Free**: manual workout logging, exercise library, basic progress/streak
-- **Premium**: AI workout generation, Form Coach camera, advanced charts, plan regeneration
+- **Premium**: AI workout generation, Form Coach video review, advanced charts, plan regeneration
 - Gate premium features by checking `useSubscriptionStore().isPremium`
 
 ## Store products

@@ -271,8 +271,8 @@ so they are **not** deduped per launch (except `app_opened`).
 | `workout_started` | A workout session screen opens (`props.workout_id`) |
 | `workout_completed` | Tapped Done on the workout-complete screen (`props.sets`) |
 | `ai_plan_regenerated` | A new AI plan was generated from Profile |
-| `form_coach_opened` | Form Coach screen opened (once per launch) |
-| `form_coach_started` | Started a Form Coach set |
+| `form_coach_opened` | Form Coach (video review) screen opened (once per launch) |
+| `form_coach_started` | Submitted a clip for Form Coach review (before Jan 2027: started a live set) |
 | `nutrition_ai_opened` | Opened the "Snap or describe" sheet |
 | `nutrition_photo_estimated` | A photo was analyzed (`props.whole_dish`, `props.items`) |
 | `nutrition_logged` | Food entries saved by any path (`props.count`) |

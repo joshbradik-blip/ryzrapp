@@ -481,7 +481,7 @@ export function TodayScreen() {
               </Text>
               <Text style={{ color: Colors.textSecondary, fontFamily: Fonts.regular, fontSize: 12, marginTop: 2 }}>
                 {formCoachEnabled
-                  ? 'Real-time camera analysis — upgrade to Premium'
+                  ? 'Film a set, get a form cue — upgrade to Premium'
                   : 'AI plans, coach chat and advanced charts'}
               </Text>
             </View>
