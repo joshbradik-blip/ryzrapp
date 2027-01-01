@@ -6,18 +6,12 @@ import { TodayScreen } from '../screens/today/TodayScreen';
 import { ExerciseLibraryScreen } from '../screens/today/ExerciseLibraryScreen';
 import { WorkoutSessionScreen } from '../screens/today/WorkoutSessionScreen';
 import { ExerciseDetailScreen } from '../screens/today/ExerciseDetailScreen';
+import { VideoFormReviewScreen } from '../screens/today/VideoFormReviewScreen';
 import { SubstituteExerciseScreen } from '../screens/today/SubstituteExerciseScreen';
 import { WorkoutCompleteScreen } from '../screens/today/WorkoutCompleteScreen';
 import { ProgramCategoryScreen } from '../screens/today/ProgramCategoryScreen';
 import { ProgramDetailScreen } from '../screens/today/ProgramDetailScreen';
 import { Colors } from '../constants/theme';
-
-// Lazy-load FormCoachScreen so Vision Camera is only initialized when the user
-// navigates to Form Coach, preventing a startup SIGABRT from early native API access.
-function LazyFormCoachScreen(props: any) {
-  const { FormCoachScreen } = require('../screens/today/FormCoachScreen');
-  return <FormCoachScreen {...props} />;
-}
 
 const Stack = createNativeStackNavigator<TodayStackParamList>();
 
@@ -57,9 +51,9 @@ export function TodayNavigator() {
         options={{ title: 'Swap Exercise', headerBackTitle: '' }}
       />
       <Stack.Screen
-        name="FormCoach"
-        component={LazyFormCoachScreen}
-        options={{ headerShown: false }}
+        name="VideoFormReview"
+        component={VideoFormReviewScreen}
+        options={{ title: 'Form Coach', headerBackTitle: '' }}
       />
       <Stack.Screen
         name="WorkoutComplete"

@@ -50,8 +50,9 @@ TODAY TAB:
   - Rest timer can be skipped or adjusted ±15 seconds
   - Tap any exercise name to see the Exercise Detail screen (instructions, muscles worked)
   - Tap the swap icon to substitute an exercise with an alternative
-  - Form Coach button (camera icon, Premium only): point camera at yourself during a set
-    for real-time AI form feedback
+  - Form Coach button (camera icon, Premium only): record or upload a 2-20 second clip of a
+    set and get a form cue back. It is not live. Supported exercises: Back Squat, Goblet
+    Squat, Romanian Deadlift, Push-Up, Kettlebell Swing
   - "Ask Coach" button (Premium only): opens this AI coach chat — the coach can also
     swap or add exercises in the plan when asked
   - After finishing all sets: tap "Finish Workout" → rate how it felt → Done

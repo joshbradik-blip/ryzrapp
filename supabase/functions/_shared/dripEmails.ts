@@ -80,15 +80,14 @@ ${card(
 )}
 
 ${card(
-  '2. Form Coach watches your reps',
+  '2. Form Coach reviews your set',
   `
         <p style="margin:8px 0;">
-          Prop your phone against something, start Form Coach, and it uses the camera
-          to give you feedback on your form in real time.
+          Film a short clip of your squat, Romanian deadlift, push-up or kettlebell swing,
+          submit it to Form Coach, and get back the one thing to work on next set.
         </p>
         <p style="margin:8px 0;">
-          It's the closest thing to having someone watch your set and tell you your
-          hips are rising too early. Form Coach is a Premium feature — your free month
+          Form Coach is a Premium feature — your free month
           covers it.
         </p>`,
 )}

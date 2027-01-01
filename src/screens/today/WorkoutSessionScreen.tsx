@@ -30,7 +30,8 @@ import { exerciseHeroMedia } from '../../lib/exerciseMedia';
 import { exerciseLogMode, isStaticHold, timedExerciseSeconds } from '../../lib/timedExercise';
 import { Colors } from '../../constants/theme';
 import { haptic } from '../../lib/feedback';
-import { supportsFormCoach } from '../../lib/pose/coverage';
+import { supportsVideoFormReview } from '../../lib/videoFormReview';
+import { usePremiumPrompt } from '../../lib/usePremiumPrompt';
 import { useFormCoachEnabled } from '../../lib/featureFlags';
 
 type Props = NativeStackScreenProps<TodayStackParamList, 'WorkoutSession'>;
@@ -48,6 +49,7 @@ function fmtWeight(kg: number, unit: WeightUnit): string {
 
 export function WorkoutSessionScreen({ navigation, route }: Props) {
   const formCoachEnabled = useFormCoachEnabled();
+  const promptPremium = usePremiumPrompt();
   const isFocused = useIsFocused();
   const { workoutId } = route.params;
   const { workouts, todayWorkout, programWorkout, startSession, logSet, nextExercise, currentExerciseIndex, completeSession, exerciseChallenges, challengesLoading, loadChallenges } = useWorkoutStore();
@@ -521,18 +523,15 @@ export function WorkoutSessionScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {/* Form coach (premium) — hidden on mobility work the pipeline cannot score. */}
-        {formCoachEnabled && supportsFormCoach(currentExercise.exercise) && (
+        {/* Form Coach (premium) — recorded video review, only on exercises the server can score. */}
+        {formCoachEnabled && supportsVideoFormReview(currentExercise.exercise.id) && (
           <TouchableOpacity
             onPress={() => {
               if (!isPremium) {
-                Alert.alert('Premium Feature', 'Upgrade to RYZR Premium to unlock the AI Form Coach.');
+                promptPremium('Form Coach');
                 return;
               }
-              navigation.navigate('FormCoach', {
-                exerciseId: currentExercise.exercise.id,
-                exerciseName: currentExercise.exercise.name,
-              });
+              navigation.navigate('VideoFormReview', { exerciseId: currentExercise.exercise.id });
             }}
             style={{
               padding: 14,
