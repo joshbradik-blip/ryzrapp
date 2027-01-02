@@ -3,12 +3,15 @@ import { View, Text, Image, TouchableOpacity } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { StepPictures } from './StepPictures';
 import { Colors } from '../../constants/theme';
 
 interface Props {
   name: string;
   mediaUrl: string;
   videoUrl?: string;
+  /** One picture per cue, in order; used when there is no clip. */
+  stepUrls?: string[];
   muscles: string[];
   cues: string[];
   height?: number;
@@ -20,10 +23,11 @@ const HERO_HEIGHT = 260;
 const STEP_MS = 2500;
 
 export function ExerciseHero({
-  name, mediaUrl, videoUrl, muscles, cues, height = HERO_HEIGHT, active = true, fit = 'cover',
+  name, mediaUrl, videoUrl, stepUrls, muscles, cues, height = HERO_HEIGHT, active = true, fit = 'cover',
 }: Props) {
   const [failed, setFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [hasSteps, setHasSteps] = useState(false);
   const [walkthrough, setWalkthrough] = useState(false);
   const [cueIndex, setCueIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -53,9 +57,23 @@ export function ExerciseHero({
     if (timer.current) clearInterval(timer.current);
   };
 
-  // Resolve media: looping clip → still image → branded fallback.
+  // Resolve media: looping clip → step pictures → still image → branded fallback.
   const showVideo = !!videoUrl && !videoFailed;
   const showImage = !showVideo && !failed && !!mediaUrl;
+
+  // Step 1's picture stands for the whole set.
+  const firstStep = showVideo ? undefined : stepUrls?.[0];
+  useEffect(() => {
+    setHasSteps(false);
+    if (!firstStep) return;
+    let live = true;
+    Image.prefetch(firstStep).then((ok) => { if (live && ok) setHasSteps(true); }).catch(() => {});
+    return () => { live = false; };
+  }, [firstStep]);
+
+  if (firstStep && hasSteps) {
+    return <StepPictures key={firstStep} urls={stepUrls!} cues={cues} height={height} active={active} fit={fit} />;
+  }
 
   return (
     <View style={{ height, backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
