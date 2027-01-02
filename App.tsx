@@ -4,6 +4,7 @@ import { initNotifications } from './src/lib/notifications';
 import { enableHealthSync } from './src/lib/healthProvider';
 import { initMetaAdsTracking } from './src/lib/metaAds';
 import { initFeatureFlags } from './src/lib/featureFlags';
+import { initAppUpdates, navigationRef } from './src/lib/appUpdates';
 import { initMoodRules } from './src/store/avatarStore';
 import { useAvatarStore } from './src/store/avatarStore';
 import { trackEvent } from './src/lib/funnel';
@@ -28,6 +29,7 @@ export default function App() {
     initMetaAdsTracking();
     initFeatureFlags();
     initMoodRules();
+    initAppUpdates();
     trackEvent('app_opened', undefined, true);
     // Feeds the companion's vitality. Idempotent per calendar day.
     useAvatarStore.getState().recordOpen();
@@ -53,6 +55,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
       <StatusBar style="light" backgroundColor={Colors.background} />
       <NavigationContainer
+        ref={navigationRef}
         theme={{
           dark: true,
           colors: {

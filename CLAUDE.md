@@ -60,6 +60,9 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a Fo
 - Fallback is procedural `react-native-svg` in `src/components/avatar/RyzrPet.tsx`. Its gradient ids must stay unique per instance (`useId`) — SVG ids are document-global and a shared id makes every pet render in the first one's colours. It draws the Flow shape for all three characters, so generate Flow's art first. Full notes: `docs/avatar.md`
 - Home screen widget (iOS small+medium, Android 2x2+4x2), free, tap opens `ryzr://today`. The app writes a snapshot (`src/lib/avatarWidget.ts`: stills + last workout day + the mood ladder) so the widget dims on its own while the app is closed; stills only, never clips. iOS is SwiftUI in `targets/avatar-widget/` (`@bacons/apple-targets`, App Group `group.com.ryzr.app`), Android is `src/widgets/` (`react-native-android-widget`). Native: needs a new build, not OTA. Full notes: `docs/avatar-widget.md`
 
+## Switching to a new OTA update
+- `src/lib/appUpdates.ts` checks for an update when the app returns to the foreground (at most every 10 minutes) and restarts into a downloaded one on return, but only where nothing can be lost: the launch screen after 30s away, other tab roots after 30 minutes, never during a workout. Rules are pure TS in `src/lib/appUpdateRules.ts` (`npm run test:updates`), keyed on route names — a screen not listed there is never restarted, so renaming a tab route means updating the list
+
 ## Setup saved to the account
 - Profile, injuries, plan and companion are saved to `user_setup` (one private row per account) by `src/store/setupSync.ts`; rules are pure TS in `src/lib/accountSetup.ts` (`npm run test:account`). Any new setup field must be added to `Setup`/`toSaved`/`fromSaved` there or it won't follow the user to a new phone. Never let a setup reach a different account, or make someone with a setup on the phone wait for the network. Full notes: `docs/account-setup.md`
 
