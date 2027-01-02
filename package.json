@@ -19,6 +19,7 @@
     "test:funnels": "node --test ./scripts/lib/funnelStats.test.mjs",
     "funnels": "node ./scripts/funnels.mjs",
     "postinstall": "patch-package",
+    "test:media": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/exerciseMedia.test.ts",
     "test:updates": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/appUpdateRules.test.ts",
     "test:usage": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/usageCost.test.ts",
     "test:timed": "node --import ./scripts/ts-resolve-hook.mjs --test ./src/lib/timedExercise.test.ts",

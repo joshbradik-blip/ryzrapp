@@ -23,7 +23,7 @@ RYZR is a React Native + Expo workout app with AI-generated training plans, a Fo
 - Shared UI primitives in `src/components/ui/`: `GradientButton` (primary CTAs), `StatTile`, `SectionLabel` (small monospaced uppercase labels), `TabIcon` (the custom tab glyphs). Compose these on new screens for consistency.
 - Fonts: `Fonts.*` in `theme.ts` — Archivo (regular/medium/bold/black) for words and numbers, JetBrains Mono for data labels. Loaded in `App.tsx` from per-weight `@expo-google-fonts/*` imports (ships over OTA). Each weight is its own family: use `fontFamily: Fonts.black`, never `fontWeight` with a custom font (Android cannot synthesise weights).
 - Exercise library in `src/constants/exercises.ts` — 30 exercises, add more here
-- Exercise demo art: in the public Supabase `exercise-media` bucket, resolved by convention — looping clip `exercise-media/{id}.mp4` → still `exercise-media/{id}.png` → branded fallback (see `src/lib/exerciseMedia.ts` + `ExerciseHero`). All optional; missing media degrades gracefully. Generation prompts in `docs/exercise-image-prompts.md`.
+- Exercise demo art: in the public Supabase `exercise-media` bucket, resolved by convention — looping clip `exercise-media/{id}.mp4` → step pictures `exercise-media/steps/{key}_step_{n}.jpg` (one per written cue, `StepPictures`; key is the id, or the name in snake_case for ExerciseDB entries; step 1 must exist, a missing later step shows step 1 again) → still `exercise-media/{id}.png` → branded fallback (see `src/lib/exerciseMedia.ts` + `ExerciseHero`). All optional; missing media degrades gracefully. Generation prompts in `docs/exercise-image-prompts.md`.
 - Never hardcode API keys — use `process.env.EXPO_PUBLIC_*` and `.env` (see `.env.example`)
 
 ## Supabase migrations
